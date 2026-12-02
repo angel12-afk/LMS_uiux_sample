@@ -1382,7 +1382,7 @@ Object.assign(ACT, {
   'exam-add-open': () => { const st = wsx(CUR.id); st.tab = 'assess'; st.sub.assess = 'exam'; st.examAdd = { name: '', method: '線上測驗' }; VIEWS.ws(CUR); setTimeout(() => $('#ex-name') && $('#ex-name').focus({ preventScroll: true }), 0); },
   'exam-add-close': () => { wsx(CUR.id).examAdd = null; VIEWS.ws(CUR); },
   'exam-add': () => { const st = wsx(CUR.id), n = ($('#ex-name').value || '').trim(); if (!n) { toast('請填考核名稱'); $('#ex-name').focus({ preventScroll: true }); return; }
-    const m = st.examAdd.method, p = ($('#ex-pass').value || '').trim(); st.exams.push({ id: 'e' + Date.now(), name: n, method: m, src: m === '線上測驗' ? '（尚未放進單元）' : '', pass: m === '線上測驗' ? `${p || 70} 分` : (p || '未設定'), exempt: false, attempts: 1, hours: 'none' }); st.examAdd = null; VIEWS.ws(CUR); toast('考核已建立'); },
+    const m = st.examAdd.method, p = ($('#ex-pass').value || '').trim(); st.exams.push({ id: 'e' + Date.now(), name: n, method: m, src: m === '線上測驗' ? '（尚未放進單元）' : '', pass: m === '線上測驗' ? `${p || 70} 分` : (p || '未設定'), exempt: false, attempts: 1, hours: 'none' }); st.examAdd = null; VIEWS.ws(CUR); toast(m === '線上測驗' ? '考核已建立。把測驗放進單元後，可以設定以考代訓' : '考核已建立'); },   // 新增表單不放以考代訓開關：後端只接受已放進單元的測驗
   'exam-del': el => { const st = wsx(CUR.id); st.exams = st.exams.filter(e => e.id !== el.dataset.k); st.examOpen = null; VIEWS.ws(CUR); toast('考核已移除'); },
 });
 document.addEventListener('change', e => { if (!e.target.dataset || e.target.dataset.examMethod === undefined || CUR.name !== 'ws') return; const st = wsx(CUR.id); if (!st.examAdd) return;
