@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>課程工作台（優化 prototype）</title>
 <!--
+  2026-12-02 更新之二（使用者決定）：
+    課程目錄補上表格／卡片切換，預設卡片（原本只畫了卡片一顆、不能點）。表格欄位照程式現有的：課程標題、分類、時數、狀態、查看詳情；
+    點一列開預覽抽屜。目錄和我的學習各記各的檢視方式。
+
   2026-12-02 更新（使用者決定）：
     側欄「課程管理 > 團隊學習」（/training/team）改成以人為單位的進度頁：統計卡（可點擊篩選）、篩選、一列一人、點人開抽屜；
     原本的報名表留作「依報名」檢視。部門主管看所屬部門含子部門，人資與管理員看全公司，講師看不到（主管專用的權限碼）。
@@ -1008,7 +1012,7 @@ S.layout = 'table';
 const wsCards = data => data.length ? `<div class="px-4 sm:px-5 py-2"><div class="${OV_GRID}">${data.map(r => ovCard({ id: r.id, act: 'row', code: r.id, title: r.courseName, category: r.category,
   meta: [['clock', (r.estimatedHours || 0) + ' 小時'], ['users', (r.enrollmentCount || 0) + ' 人報名']], status: r.isPublished ? ['已上架', 'success'] : ['草稿', 'neutral'],
   actions: `<button type="button" data-act="row-star" data-id="${esc(r.id)}" aria-pressed="${STAR.has(r.id)}" aria-label="${STAR.has(r.id) ? '取消收藏' : '收藏'}「${esc(r.courseName)}」" title="收藏" class="${C.rowAct}${STAR.has(r.id) ? ' text-warning' : ''}">${ic('star', 'w-4 h-4', STAR.has(r.id) ? 'fill:currentColor' : '')}</button><button type="button" data-act="row" data-id="${esc(r.id)}" aria-label="檢視「${esc(r.courseName)}」" title="檢視" class="${C.rowAct}">${ic('eye', 'w-4 h-4')}</button><button type="button" data-act="edit-content" data-id="${esc(r.id)}" aria-label="編輯「${esc(r.courseName)}」內容" title="編輯內容" class="${C.rowAct}">${ic('pencil', 'w-4 h-4')}</button><button type="button" data-act="row-more" data-id="${esc(r.id)}" aria-label="「${esc(r.courseName)}」更多操作" title="更多" class="${C.rowAct}">${ic('more-horizontal', 'w-4 h-4')}</button>` })).join('')}</div></div>` : table(data);
-ACT.vt = el => { if (el.dataset.k === 'ws') { S.layout = el.dataset.v; S.page = 1; return; } LC.layout = el.dataset.v; VIEWS[CUR.name](CUR); const t = document.querySelector(`[data-act=vt][data-v=${el.dataset.v}]`); if (t) t.focus(); };
+ACT.vt = el => { if (el.dataset.k === 'ws') { S.layout = el.dataset.v; S.page = 1; return; } LC[el.dataset.k === 'cat' ? 'catLayout' : 'layout'] = el.dataset.v; VIEWS[CUR.name](CUR); const t = document.querySelector(`[data-act=vt][data-v=${el.dataset.v}]`); if (t) t.focus(); };
 render = function () {
   const all = rows().filter(ROWS_VIEW[S.view]), n = activeCount();
   const data = all.slice((S.page - 1) * PAGE, S.page * PAGE);
@@ -1648,7 +1652,7 @@ const ENR = {
   'C-2026-0003': { status: 'completed', pct: 100, required: 1, source: 'assigned', hours: 2 },
   'C-2026-0005': { status: 'active', pct: 0, source: 'self', hours: 0 },
 };
-const LC = { layout: 'card', tab: 'inProgress', q: '', cat: '', feat: '', pop: null, filters: false, per: 10, page: 1, drawer: null };
+const LC = { layout: 'card', tab: 'inProgress', q: '', cat: '', feat: '', pop: null, filters: false, per: 10, page: 1, drawer: null, catLayout: 'card' };
 const FEATURED = new Set(['C-2026-0001', 'C-2026-0005']);
 const MY_TABS = [['inProgress', 'graduation-cap', '學習中'], ['certLicense', 'award', '證書與證照'], ['competency', 'target', '職能與時數'], ['history', 'history', '歷程']];
 /* 續學（§5.10）：有書籤才直接開單元；沒有就進課程頁 */
@@ -1690,6 +1694,15 @@ function lcCard(r, meta) {
       ${LC.pop === 'more:' + r.id ? `<ul role="menu" class="${C.ssList} right-0" style="width:10rem"><li><button type="button" role="menuitem" data-act="lc-card" data-id="${esc(r.id)}" class="${C.ssOpt}">預覽課程</button></li></ul>` : ''}</div></div></div>
     <div class="mt-auto"><div class="space-y-2"><div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">${meta}</div>${lcFooter(r)}</div></div></div>`;
 }
+/* 課程目錄的表格檢視：欄位照程式現有的（課程標題、分類、時數、狀態、查看詳情）。點一列開預覽抽屜，和點卡片一樣 */
+function catTable(rows) {
+  const th = h => `<th scope="col" class="px-4 py-2.5 text-start font-medium text-muted-foreground whitespace-nowrap">${h}</th>`;
+  return `<div class="${C.tblClip} border border-border overflow-x-auto"><table class="w-full ${C.table}" style="border-collapse:collapse"><thead class="${C.thead}"><tr>${['課程標題', '分類', '時數', '狀態', '查看詳情'].map(th).join('')}</tr></thead><tbody>${rows.map(r => {
+    const e = ENR[r.id];
+    return `<tr class="${C.tr} border-t border-border" data-act="lc-card" data-id="${esc(r.id)}"><td class="${C.td} font-medium">${esc(r.courseName)}</td><td class="${C.td} text-muted-foreground">${esc(r.category || '—')}</td>
+      <td class="${C.td} tabular-nums">${r.estimatedHours ? `${r.estimatedHours} 小時` : '—'}</td><td class="${C.td}">${e && e.status !== 'expired' ? '已報名' : '可報名'}</td>
+      <td class="${C.td}"><button type="button" data-act="lc-learn" data-id="${esc(r.id)}" aria-label="前往課程「${esc(r.courseName)}」" class="${C.btnRow}">查看詳情</button></td></tr>`; }).join('')}</tbody></table></div>`;
+}
 const metaSpan = (icon, t, extra = '') => `<span class="inline-flex items-center gap-1${extra}">${ic(icon, 'h-3.5 w-3.5')}${t}</span>`;
 const CARD_GRID = 'grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-fr';
 const TB_BTN = 'inline-flex items-center gap-1 px-2 py-1 rounded transition-colors text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-primary';
@@ -1700,7 +1713,7 @@ function lcToolbar() {
       <button type="button" data-act="lc-filters" class="${TB_BTN} ${on ? 'font-semibold' : 'text-muted-foreground hover:text-foreground'}" aria-label="篩選" aria-pressed="${on}"${on ? ' style="color: var(--module-primary); background-color: color-mix(in srgb, var(--module-primary) 6%, transparent);"' : ''}>${ic('filter', 'w-3.5 h-3.5')}<span class="hidden sm:inline">${n ? `篩選（${n}）` : '篩選'}</span></button>
       <button type="button" data-act="lc-refresh" aria-label="重新整理" title="重新整理" class="${TB_BTN} p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted">${ic('refresh-cw', 'w-3.5 h-3.5')}</button></div>
     <div class="flex ml-auto items-center gap-1.5 sm:gap-2 text-xs text-muted-foreground whitespace-nowrap shrink-0"><span class="text-gray-200 dark:text-fg-2 hidden sm:inline" aria-hidden="true">|</span>
-      ${CUR.name === 'my' ? viewToggle('my', LC.layout, false) + '</div></div>' : ''}${CUR.name === 'my' ? '' : `<div role="radiogroup" aria-label="切換檢視" class="flex items-center gap-0.5 border border-input rounded-lg p-0.5"><button type="button" title="卡片" role="radio" aria-checked="true" aria-label="卡片" class="p-1 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-primary bg-gray-200 dark:bg-gray-700 text-fg-1">${ic('layout-grid', 'w-3.5 h-3.5')}</button></div></div></div>`}`;
+      ${CUR.name === 'my' ? viewToggle('my', LC.layout, false) : viewToggle('cat', LC.catLayout, false)}</div></div>`;
 }
 function lcSelect(key, label, opts) {
   const cur = opts.find(o => o[0] === LC[key]), open = LC.pop === key;
@@ -1733,7 +1746,7 @@ VIEWS.cat = () => {
       <div class="flex items-baseline gap-2 min-w-0"><h1 class="smarter-page-title font-bold text-foreground truncate">課程目錄</h1><span class="text-sm text-muted-foreground">·</span><span class="text-sm text-muted-foreground">${rows.length} 筆</span></div></div></div></div>
     <div class="bg-card text-card-foreground rounded-xl border border-border overflow-visible py-3 sm:py-4 space-y-2">${lcToolbar()}${lcFilterPanel()}
       <div class="mx-4 sm:mx-5">${rows.length ? `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><div class="flex items-center gap-2"><span class="text-sm text-muted-foreground">每頁顯示</span>${perOpts('text-sm border border-input rounded-lg px-3 py-1.5 bg-background text-foreground focus:ring-2 focus:ring-opacity-50')}</div><span class="text-sm text-muted-foreground">共 ${rows.length} 筆資料第 ${LC.page} / ${pages} 頁</span></div>
-        <div class="${CARD_GRID}">${slice.map(r => lcCard(r, meta(r))).join('')}</div>
+        ${LC.catLayout === 'table' ? catTable(slice) : `<div class="${CARD_GRID}">${slice.map(r => lcCard(r, meta(r))).join('')}</div>`}
         <div class="mt-4 pb-4 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-6"><div class="flex items-center gap-1.5 text-sm text-muted-foreground"><span>共</span><span class="font-medium text-foreground">${rows.length}</span><span>筆資料</span></div>
           <div class="flex items-center gap-2"><button type="button" data-act="lc-page" data-d="-1"${LC.page <= 1 ? ' disabled' : ''} class="p-1.5 rounded hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors" title="上一頁" aria-label="上一頁">${ic('chevron-left', 'w-4 h-4 text-muted-foreground')}</button><span class="text-sm text-muted-foreground min-w-[5rem] text-center">第 ${LC.page} / ${pages} 頁</span><button type="button" data-act="lc-page" data-d="1"${LC.page >= pages ? ' disabled' : ''} class="p-1.5 rounded hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors" title="下一頁" aria-label="下一頁">${ic('chevron-right', 'w-4 h-4 text-muted-foreground')}</button></div>${perOpts(PAGER_SEL)}</div>`
         : lcEmpty(all.length ? '沒有符合條件的課程' : '目前沒有課程', all.length ? '調整搜尋或篩選條件後再試一次。' : '尚無公開課程，請稍後再回來看看。')}</div></div></div></div>`;
