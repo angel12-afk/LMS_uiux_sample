@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>課程工作台（優化 prototype）</title>
 <!--
+  2026-12-02 更新之四（使用者規定：配合核心設計系統 Token，參考 CRM 的操作體驗）：
+    團隊學習頁對齊核心清單與預覽抽屜的預設：篩選面板預設收合；手機維持表格（首欄固定、水平捲動），不再變卡片；
+    檢視範圍改成工具列上的範圍提示；抽屜可以切換上一位／下一位並顯示第幾位；抽屜寬度用核心預設。個人學習詳情頁先不做。
+
   2026-12-02 更新之三（使用者決定：測驗併入考核，第一步）：
     考核分頁的線上測驗：新增時可以選現有測驗或新建一份，並指定放進哪個單元（系統自動加測驗區塊），不用再跳去內容編輯器；
     展開線上測驗項目可以直接改測驗標題、及格分數、可作答次數、選題。這些值存在測驗上，測驗被別的課共用時會提醒。
@@ -1957,7 +1961,7 @@ const TM_PEOPLE = [
   { id: 'E015', name: '蕭美玲', title: '人資專員', dept: '人資部', enr: [{ c: 'C-2026-0002', req: 1, pct: 100, done: '2026-01-20', quiz: 'pass' }, { c: 'C-2026-0003', req: 1, pct: 100, done: '2026-02-03', quiz: 'pass' }, { c: 'C-2026-0001', req: 0, pct: 100, done: '2026-01-10' }] },
   { id: 'E016', name: '簡士傑', title: '人資專員', dept: '人資部', enr: [{ c: 'C-2026-0002', req: 1, pct: 100, done: '2026-08-08', quiz: 'pass' }, { c: 'C-2026-0003', req: 1, pct: 10, due: '2026-11-27' }] },
 ];
-const TM = { view: 'people', q: '', dept: '', status: '', course: '', req: 'req', pop: null, filters: true, page: 1, drawer: null, demo: '' };
+const TM = { view: 'people', q: '', dept: '', status: '', course: '', req: 'req', pop: null, filters: false, page: 1, drawer: null, demo: '' };
 const TM_PER = 10, TM_REMIND = {};
 const TM_STATUS = [['overdue', '有逾期'], ['soon', '7 天內到期'], ['done', '必修全部完成'], ['notStarted', '尚未開始'], ['none', '尚無課程'], ['retrain', '回訓到期']];
 const tmCanAct = () => can('training.enrollment.manage');   // 頁面是讀碼；指派、提醒、取消報名是寫入動作，另看寫碼
@@ -1992,35 +1996,31 @@ const tmTags = (p, s) => (p.self && TEAM_SCOPE[PROTO_ROLE] === 'department' ? ov
 const tmEnrState = e => e.done ? ['已完成', 'success'] : e.due && daysTo(e.due) < 0 ? ['已逾期', 'error'] : e.pct ? ['進行中', 'info'] : ['未開始', 'neutral'];
 const tmActs = (p, s) => `<div class="flex items-center gap-0.5">${tmCanAct() ? `<button type="button" data-act="tm-remind" data-id="${p.id}"${s.open.length && !p.noAccount ? '' : ' disabled'} aria-label="提醒「${esc(p.name)}」完成必修課程" title="${p.noAccount ? '尚未開通帳號，無法提醒' : s.open.length ? '提醒' : '沒有未完成的必修課程'}" class="${C.rowAct} disabled:opacity-40 disabled:pointer-events-none">${ic('bell', 'w-4 h-4')}</button>` : ''}
   <button type="button" data-act="tm-open" data-k="btn" data-id="${p.id}" aria-label="查看「${esc(p.name)}」的課程" title="查看" class="${C.rowAct}">${ic('eye', 'w-4 h-4')}</button></div>`;
-/* 依人員：桌機是表格；窄螢幕改卡片（核心 ListTemplate 的 MobileCardList） */
+/* 依人員：手機也維持表格，首欄固定、水平捲動（核心預設；要卡片得另外設 preferCardOnNarrow，這裡沒有設） */
+const TM_STICKY = ' style="position:sticky;left:0;z-index:1"', TM_STICKY_TD = ' style="position:sticky;left:0;z-index:1;background:inherit"';
 function tmPeopleTable(rows) {
   const all = TM.req === 'all';
-  const th = h => `<th scope="col" class="px-4 py-2.5 text-start font-medium text-muted-foreground whitespace-nowrap">${h}</th>`;
+  const th = (h, i) => `<th scope="col" class="px-4 py-2.5 text-start font-medium text-muted-foreground whitespace-nowrap${i ? '' : ' bg-muted'}"${i ? '' : TM_STICKY}>${h}</th>`;
   const heads = ['姓名', '部門', '必修完成', '逾期', '最近到期日', ...(all ? ['選修進行中'] : []), '今年完成時數', '操作'];
-  return `<div class="hidden md:block"><div class="${C.tblClip} border border-border overflow-x-auto"><table class="w-full ${C.table}" style="border-collapse:collapse"><thead class="${C.thead}"><tr>${heads.map(th).join('')}</tr></thead><tbody>${rows.map(p => { const s = tmStat(p);
+  return `<div class="${C.tblClip} border border-border overflow-x-auto"><table class="w-full ${C.table}" style="border-collapse:collapse"><thead class="${C.thead}"><tr>${heads.map(th).join('')}</tr></thead><tbody>${rows.map(p => { const s = tmStat(p);
     return `<tr class="${C.tr} border-t border-border" data-act="tm-open" data-id="${p.id}">
-      <td class="${C.td}"><div class="flex flex-wrap items-center gap-1.5"><span class="font-medium text-foreground">${esc(p.name)}</span>${tmTags(p, s)}</div><div class="text-xs text-muted-foreground">${esc(p.title)}</div></td>
+      <td class="${C.td}"${TM_STICKY_TD}><div class="flex flex-wrap items-center gap-1.5"><span class="font-medium text-foreground">${esc(p.name)}</span>${tmTags(p, s)}</div><div class="text-xs text-muted-foreground">${esc(p.title)}</div></td>
       <td class="${C.td} text-muted-foreground">${esc(p.dept)}</td>
       <td class="${C.td}">${tmReqCell(p, s)}</td>
       <td class="${C.td}">${s.overdue.length ? ovChip(`${s.overdue.length} 門`, 'error') : '<span class="text-muted-foreground">—</span>'}</td>
       <td class="${C.td}">${tmDue(s.nextDue)}</td>
       ${all ? `<td class="${C.td} tabular-nums">${s.optActive ? `${s.optActive} 門` : '—'}</td>` : ''}
       <td class="${C.td} tabular-nums">${s.hours} 小時</td>
-      <td class="${C.td}">${tmActs(p, s)}</td></tr>`; }).join('')}</tbody></table></div></div>
-    <ul class="md:hidden space-y-3">${rows.map(p => { const s = tmStat(p);
-      return `<li class="bg-card rounded-xl border border-border p-4 space-y-2 cursor-pointer" data-act="tm-open" data-id="${p.id}">
-        <div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="font-medium text-foreground">${esc(p.name)}</span>${tmTags(p, s)}</div><p class="text-xs text-muted-foreground">${esc(p.title)} · ${esc(p.dept)}</p></div>${tmActs(p, s)}</div>
-        ${tmReqCell(p, s)}
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs"><span>${s.overdue.length ? ovChip(`逾期 ${s.overdue.length} 門`, 'error') : ''}</span><span class="text-foreground">${s.nextDue ? '最近到期 ' + tmDue(s.nextDue) : ''}</span></div></li>`; }).join('')}</ul>`;
+      <td class="${C.td}">${tmActs(p, s)}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
 /* 依報名：現有的團隊報名表（一列＝一筆報名），欄位與列內動作照舊 */
 function tmEnrTable(rows) {
   const flat = rows.flatMap(p => tmStat(p).list.filter(e => !TM.course || e.c === TM.course).map(e => [p, e]));
   if (!flat.length) return tmEmpty('沒有符合條件的報名', '調整搜尋或篩選條件後再試一次。');
-  const th = h => `<th scope="col" class="px-4 py-2.5 text-start font-medium text-muted-foreground whitespace-nowrap">${h}</th>`;
+  const th = (h, i) => `<th scope="col" class="px-4 py-2.5 text-start font-medium text-muted-foreground whitespace-nowrap${i ? '' : ' bg-muted'}"${i ? '' : TM_STICKY}>${h}</th>`;
   return `<div class="${C.tblClip} border border-border overflow-x-auto"><table class="w-full ${C.table}" style="border-collapse:collapse"><thead class="${C.thead}"><tr>${['學員', '課程', '類型', '進度', '狀態', '應完課日', '操作'].map(th).join('')}</tr></thead><tbody>${flat.map(([p, e]) => { const st = tmEnrState(e), name = (course(e.c) || {}).courseName || e.c;
     return `<tr class="${C.tr} border-t border-border" data-act="tm-open" data-id="${p.id}">
-      <td class="${C.td}"><span class="font-medium text-foreground">${esc(p.name)}</span><div class="text-xs text-muted-foreground">${esc(p.dept)}</div></td>
+      <td class="${C.td}"${TM_STICKY_TD}><span class="font-medium text-foreground">${esc(p.name)}</span><div class="text-xs text-muted-foreground">${esc(p.dept)}</div></td>
       <td class="${C.td}">${esc(name)}</td>
       <td class="${C.td}">${e.req ? ovChip('必修', 'error') : ovChip('選修', 'info')}</td>
       <td class="${C.td}">${tmBar(e.pct, `${p.name}：${name} 進度`, `${e.pct}%`)}</td>
@@ -2051,12 +2051,13 @@ function tmSelect(key, label, opts, noEmpty) {
     ${open ? `<ul role="listbox" aria-label="${esc(label)}" class="${C.ssList}" style="width:12rem">${[...(noEmpty ? [] : [['', label]]), ...opts].map(([v, t]) => `<li><button type="button" role="option" aria-selected="${TM[key] === v}" data-act="tm-opt" data-k="${key}" data-v="${esc(v)}" class="${cx(C.ssOpt, TM[key] === v && C.ssOptSel)}">${esc(t)}</button></li>`).join('')}</ul>` : ''}</div></div></div>`;
 }
 function tmToolbar() {
-  const on = TM.filters, n = (TM.q.trim() ? 1 : 0) + (TM.dept ? 1 : 0) + (TM.status ? 1 : 0) + (TM.course ? 1 : 0);
+  const on = TM.filters, n = (TM.q.trim() ? 1 : 0) + (TM.dept ? 1 : 0) + (TM.status ? 1 : 0) + (TM.course ? 1 : 0), hint = `目前範圍：${tmScope().label}`;
   return `<div class="flex flex-wrap items-center justify-between gap-y-2 gap-x-2 pb-1 px-4 sm:px-5" role="toolbar" aria-label="列表工具列">
     <div class="flex items-center gap-1.5 text-xs whitespace-nowrap min-w-0">
       <button type="button" data-act="tm-filters" class="${TB_BTN} ${on ? 'font-semibold' : 'text-muted-foreground hover:text-foreground'}" aria-label="篩選" aria-pressed="${on}"${on ? ' style="color: var(--module-primary); background-color: color-mix(in srgb, var(--module-primary) 6%, transparent);"' : ''}>${ic('filter', 'w-3.5 h-3.5')}<span class="hidden sm:inline">${n ? `篩選（${n}）` : '篩選'}</span></button>
       <button type="button" data-act="tm-refresh" aria-label="重新整理" title="重新整理" class="${TB_BTN} p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted">${ic('refresh-cw', 'w-3.5 h-3.5')}</button>
-      ${n ? `<button type="button" data-act="tm-clear" class="${TB_BTN} text-muted-foreground hover:text-foreground">${ic('x', 'w-3.5 h-3.5')}清除篩選</button>` : ''}</div>
+      ${n ? `<button type="button" data-act="tm-clear" class="${TB_BTN} text-muted-foreground hover:text-foreground">${ic('x', 'w-3.5 h-3.5')}清除篩選</button>` : ''}
+      <span id="tm-scope" title="${esc(hint)}" class="truncate text-xs text-muted-foreground" style="max-width:16rem">${esc(hint)}</span>${note('團隊-3', '檢視範圍用核心清單工具列的範圍提示（scopeHint）顯示，不另外寫在標題下方')}</div>
     <div class="flex ml-auto items-center gap-2">${seg([['people', '依人員', 'users'], ['enr', '依報名', 'list']], TM.view, 'tm-view', '檢視方式')}${note('團隊-2', '「依人員」是新的預設檢視；「依報名」是現有的團隊報名表，原樣保留。實作時要確認核心清單版型怎麼放這兩個檢視')}</div></div>`;
 }
 function tmFilterPanel(sc) {
@@ -2078,6 +2079,9 @@ function tmDrawer() {
   $('#tm-drawer')?.remove();
   const p = TM.drawer && TM_PEOPLE.find(x => x.id === TM.drawer); if (!p) return;
   const s = tmStat(p);
+  const nav = TM.nav || [], at = nav.indexOf(p.id);
+  const nb = (d, label, dis) => `<button type="button" data-act="tm-nav" data-d="${d}" aria-label="${label}"${dis ? ' disabled' : ''} class="p-2 rounded-md inline-flex items-center justify-center text-muted-foreground hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed">${ic('chevron-right', 'w-4 h-4', d < 0 ? 'transform:rotate(180deg)' : '')}</button>`;
+  const navBar = nav.length > 1 && at >= 0 ? `<div class="flex items-center gap-1 px-4 sm:px-6 pt-2">${nb(-1, '上一位', at <= 0)}<span class="text-xs text-muted-foreground px-2 tabular-nums">${at + 1} / ${nav.length}</span>${nb(1, '下一位', at >= nav.length - 1)}${note('團隊-4', '抽屜可以用按鈕或左右方向鍵切換上一位／下一位（核心預覽抽屜的導覽），順序是清單這一頁的人')}</div>` : '';
   const item = (icon, label, v) => `<div><dt class="flex items-center gap-1.5 text-xs text-muted-foreground">${ic(icon, 'h-3.5 w-3.5')}${label}</dt><dd class="mt-0.5 font-medium text-foreground">${v}</dd></div>`;
   const rows = s.list.map(e => { const st = tmEnrState(e), name = (course(e.c) || {}).courseName || e.c;
     return `<li class="rounded-lg border border-border p-3 space-y-2">
@@ -2086,8 +2090,8 @@ function tmDrawer() {
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>${e.done ? `完成日 <span class="text-foreground">${e.done}</span>` : `應完課日 <span class="text-foreground">${tmDue(e.due)}</span>`}</span>${e.quiz ? `<span>測驗 ${ovChip(e.quiz === 'pass' ? '通過' : '未通過', e.quiz === 'pass' ? 'success' : 'warning')}</span>` : ''}</div>
       ${tmCanAct() && !e.done && !p.noAccount ? `<button type="button" data-act="tm-remind-one" data-id="${p.id}" data-c="${e.c}" class="${C.btnRow}">${ic('bell', C.i35)}提醒這門課</button>` : ''}</li>`; }).join('');
   document.body.insertAdjacentHTML('beforeend', `<div id="tm-drawer"><div data-act="tm-close" class="fixed inset-0 z-50 bg-black/80"></div>
-    <div role="dialog" aria-modal="true" aria-labelledby="tm-d-title" class="fixed z-50 bg-background shadow-lg transition ease-in-out inset-y-0 right-0 w-3/4 border-l sm:max-w-md flex flex-col overflow-hidden h-full p-0 gap-0">
-      <div class="flex-1 min-h-0 relative"><div class="absolute inset-0 overflow-y-auto overflow-x-hidden"><div class="p-4 sm:p-6"><div class="space-y-5">
+    <div role="dialog" aria-modal="true" aria-labelledby="tm-d-title" class="fixed z-50 bg-background shadow-lg transition ease-in-out inset-y-0 right-0 border-l flex flex-col overflow-hidden h-full p-0 gap-0" style="width:min(100vw, calc(100vw - 240px));max-width:min(100vw, 1600px);min-width:min(100vw, 480px)">
+      ${navBar}<div class="flex-1 min-h-0 relative"><div class="absolute inset-0 overflow-y-auto overflow-x-hidden"><div class="p-4 sm:p-6"><div class="space-y-5">
         <div class="space-y-1"><h2 id="tm-d-title" class="text-lg font-semibold text-foreground">${esc(p.name)}</h2><p class="text-sm text-muted-foreground">${esc(p.title)} · ${esc(p.dept)}</p><div class="flex flex-wrap items-center gap-1.5">${tmTags(p, s)}</div></div>
         <dl class="grid grid-cols-2 gap-3 text-sm">${item('shield-check', '必修完成', s.req.length ? `${s.reqDone} / ${s.req.length}` : '沒有必修')}${item('alert-triangle', '逾期', s.overdue.length ? `<span class="text-error-on-surface">${s.overdue.length} 門</span>` : '沒有')}${item('clock', '今年完成時數', `${s.hours} 小時`)}${item('bell', '上次提醒', TM_REMIND[p.id] || '尚未提醒')}${p.retrain ? item('award', '回訓到期日', tmDue(p.retrain)) : ''}</dl>
         <section aria-labelledby="tm-d-courses" class="space-y-3"><h3 id="tm-d-courses" class="text-sm font-semibold text-foreground">${TM.req === 'req' ? '必修課程' : '課程'}（${s.list.length}）</h3>
@@ -2102,11 +2106,12 @@ VIEWS.team = () => {
   const { base, rows } = sc.kind === 'none' ? { base: [], rows: [] } : tmRows(sc);
   const pages = Math.max(1, Math.ceil(rows.length / TM_PER)); TM.page = Math.min(Math.max(1, TM.page), pages);
   const slice = rows.slice((TM.page - 1) * TM_PER, TM.page * TM_PER);
+  TM.nav = slice.map(p => p.id);
   const demo = `<p class="text-xs text-muted-foreground"><label>原型專用・示範情境：<select data-tm-input="demo" aria-label="示範情境" class="${C.tbSelect}">${[['', '一般'], ['nodept', '查不到所屬部門'], ['empty', '範圍內沒有成員']].map(([v, t]) => `<option value="${v}"${TM.demo === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></p>`;
   const head = `<div class="flex flex-wrap items-start justify-between gap-3"><div class="flex items-center gap-3 min-w-0">
       <div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 bg-module-primary/15">${ic('users', 'w-5 h-5 text-module-primary')}</div>
       <div class="min-w-0"><div class="flex items-baseline gap-2"><h1 class="smarter-page-title font-bold text-foreground truncate">團隊學習</h1>${sc.kind === 'none' ? '' : `<span class="text-sm text-muted-foreground">·</span><span class="text-sm text-muted-foreground">${rows.length} 人</span>`}${note('團隊-1', '現有的團隊學習改成以人為單位：一列一個人，看得到每個人的必修完成、逾期與到期日')}</div>
-      ${sc.kind === 'none' ? '' : `<p class="${C.muted}">檢視範圍：${esc(sc.label)}。統計只算必修課程。</p>`}</div></div>
+      ${sc.kind === 'none' ? '' : `<p class="${C.muted}">統計只算必修課程。</p>`}</div></div>
     ${sc.kind !== 'none' && tmCanAct() ? `<button type="button" data-act="tm-assign" class="${C.btnP}">${ic('user-check', C.i4)}指派課程</button>` : ''}</div>`;
   const body = sc.kind === 'none'
     ? `<div class="${C.card}">${tmEmpty('找不到你的所屬部門', '你有檢視團隊學習的權限，但系統查不到你的在職員工資料或所屬部門，所以沒有可以顯示的成員。請聯絡人資確認你的員工資料。')}</div>`
@@ -2131,6 +2136,8 @@ Object.assign(ACT, {
   'tm-clear': () => { Object.assign(TM, { q: '', dept: '', status: '', course: '', page: 1, pop: null }); tmRender(); },
   'tm-page': el => { TM.page += +el.dataset.d; KEEP_SCROLL = false; tmRender(); KEEP_SCROLL = true; },
   'tm-open': el => { if (TM.pop) { TM.pop = null; tmRender(); } TM.drawer = el.dataset.id; tmDrawer(); $('#tm-drawer [role=dialog] button[data-act=tm-close]')?.focus({ preventScroll: true }); },
+  'tm-nav': el => { const d = +el.dataset.d, nav = TM.nav || [], i = nav.indexOf(TM.drawer) + d; if (i < 0 || i >= nav.length) return;
+    TM.drawer = nav[i]; tmDrawer(); ($(`#tm-drawer [data-act=tm-nav][data-d="${d}"]:not(:disabled)`) || $('#tm-drawer [data-act=tm-nav]:not(:disabled)'))?.focus({ preventScroll: true }); },
   'tm-close': () => { const id = TM.drawer; TM.drawer = null; tmDrawer(); document.querySelector(`button[data-act=tm-open][data-id="${CSS.escape(id || '')}"]`)?.focus?.({ preventScroll: true }); },
   'tm-remind': el => { const p = TM_PEOPLE.find(x => x.id === el.dataset.id), n = tmStat(p).open.length; TM_REMIND[p.id] = '2026-11-24'; toast(`已提醒 ${p.name}：${n} 門未完成的必修課程`); tmDrawer(); $('#tm-drawer [data-act=tm-remind]')?.focus({ preventScroll: true }); },
   'tm-remind-one': el => { const p = TM_PEOPLE.find(x => x.id === el.dataset.id); TM_REMIND[p.id] = '2026-11-24'; toast(`已提醒 ${p.name}：「${(course(el.dataset.c) || {}).courseName}」`); tmDrawer(); },
@@ -2140,7 +2147,8 @@ Object.assign(ACT, {
 document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.tmInput; if (!k) return;
   if (k === 'q') { TM.q = e.target.value; TM.page = 1; const pos = e.target.selectionStart; tmRender(); const i = $('#tm-q'); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(pos, pos); } }
   if (k === 'demo') { TM.demo = e.target.value; TM.page = 1; TM.drawer = null; tmRender(); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && CUR.name === 'team') { if (TM.drawer) ACT['tm-close'](); else if (TM.pop) { TM.pop = null; tmRender(); } } });
+document.addEventListener('keydown', e => { if (CUR.name === 'team' && TM.drawer && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); ACT['tm-nav']({ dataset: { d: e.key === 'ArrowLeft' ? -1 : 1 } }); return; }
+  if (e.key === 'Escape' && CUR.name === 'team') { if (TM.drawer) ACT['tm-close'](); else if (TM.pop) { TM.pop = null; tmRender(); } } });
 document.addEventListener('click', e => { if (CUR.name === 'team' && TM.pop && !e.target.closest('[data-act=tm-pop],[role=listbox]')) { TM.pop = null; tmRender(); } });
 /* 精靈第 3–5 步重用課程頁的設定元件，它們的動作會重繪 VIEWS.ws；人在精靈裡時改成重繪精靈。離開精靈進課程頁後，編輯器的返回連結回課程頁。 */
 { const f = VIEWS.ws; VIEWS.ws = cur => { if (CUR.name === 'new') return VIEWS.new(CUR); WZ.back = null; return f(cur); }; }
