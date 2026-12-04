@@ -2719,7 +2719,7 @@ const tfmt = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 6
 function attOf(cid, ck) {
   return ATT[cid + '|' + ck] ||= (() => { const demo = cid === 'C-2026-0004' && ck === 'c0';
     return { roster: demo ? SAMPLE_LEARNERS.map(x => ({ name: x[0], dept: x[1] })) : [],
-      rule: { qr: true, manual: true, badge: false, out: true, lateMin: 10, earlyMin: 10, rate: 80, geo: false, sign: false },
+      rule: { qr: true, manual: true, badge: false, out: true, hours: true, late: true, lateMin: 10, early: true, earlyMin: 10, leave: true, gate: true, rate: 80, mine: true, geo: false, sign: false },
       sessions: [{ d: '2026-12-01', from: '10:00', to: '12:00', closed: true, qr: null }, { d: '2026-12-03', from: '10:00', to: '12:00', closed: false, qr: 'in' }],
       rec: demo ? [{ 王小明: { in: '09:55', out: '12:01', inBy: 'qr', outBy: 'qr' }, 陳美玲: { in: '09:58', out: '11:20', inBy: 'qr', outBy: 'qr' }, 林志豪: { leave: true, remark: '事假' }, 張雅婷: { in: '10:20', inBy: 'manual', remark: '忘記帶手機，講師補登' } },
         { 陳美玲: { in: '09:52', inBy: 'qr' }, 林志豪: { in: '10:14', inBy: 'qr' } }] : [{}, {}] }; })();
@@ -2727,9 +2727,10 @@ function attOf(cid, ck) {
 const ATT_BY = { qr: 'QR', manual: '人工補登', badge: '識別證' };
 const ATT_ST = { present: ['出席', C.badgeLive], late: ['遲到', C.badgeWarn], early: ['早退', C.badgeWarn], noout: ['未簽退', C.badgeWarn], leave: ['請假', C.badgeOpt], absent: ['缺席', C.badgeWarn.replace('text-warning', 'text-error-on-surface')], none: ['尚未簽到', C.badgeDraft] };
 /* 狀態由時間算出來：請假 → 缺席 → 未簽退 → 早退 → 遲到 → 出席 */
-function attStatus(a, s, x) { if (x && x.leave) return 'leave'; if (!x || !x.in) return s.closed ? 'absent' : 'none';
-  if (a.rule.out) { if (!x.out) { if (s.closed) return 'noout'; } else if (tmin(x.out) < tmin(s.to) - a.rule.earlyMin) return 'early'; }
-  return tmin(x.in) > tmin(s.from) + a.rule.lateMin ? 'late' : 'present'; }
+function attStatus(a, s, x) { if (x && x.leave && a.rule.leave) return 'leave'; if (!x || !x.in) return s.closed ? 'absent' : 'none';
+  if (a.rule.out) { if (!x.out) { if (s.closed) return 'noout'; } else if (a.rule.early && tmin(x.out) < tmin(s.to) - a.rule.earlyMin) return 'early'; }
+  return a.rule.late && tmin(x.in) > tmin(s.from) + a.rule.lateMin ? 'late' : 'present'; }
+const attGate = a => a.rule.gate && a.rule.rate > 0 ? a.rule.rate : 0;   // 出席率要不要擋完課：開關關掉＝只供參考
 const attHours = (a, s, x) => !x || !x.in || x.leave || (a.rule.out && !x.out) ? 0 : Math.max(0, (Math.min(tmin(a.rule.out ? x.out : s.to), tmin(s.to)) - Math.max(tmin(x.in), tmin(s.from))) / 60);
 const attAttended = st => st === 'present' || st === 'late' || st === 'early';
 const attIssue = st => st === 'late' || st === 'early' || st === 'noout', attMiss = st => st === 'absent' || st === 'none';
@@ -2753,15 +2754,16 @@ VIEWS.att = cur => {
   if (AU.key !== key) { const i = a.sessions.findIndex(s => !s.closed); Object.assign(AU, { key, si: i < 0 ? a.sessions.length - 1 : i, view: 'session', status: '', sel: new Set() }); }
   const s = a.sessions[AU.si], all = attRows(a), rows = all.filter(x => !AU.status || (AU.status === 'issue' ? attIssue(x.st) : attMiss(x.st))), cnt = f => all.filter(f).length, ses = AU.view === 'session';
   AU.sel = new Set([...AU.sel].filter(n => rows.some(x => x.p.name === n)));
+  const issueLabel = [a.rule.late && '遲到', a.rule.out && a.rule.early && '早退', a.rule.out && '未簽退'].filter(Boolean).join('、');
   const head = `${back}<div class="flex items-center gap-3 min-w-0"><div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 bg-module-primary/15">${ic('user-check', 'w-5 h-5 text-module-primary')}</div>
     <div class="min-w-0"><div class="flex items-baseline gap-2"><h1 class="smarter-page-title font-bold text-foreground truncate">點名</h1><span class="text-sm text-muted-foreground">·</span><span class="text-sm text-muted-foreground">應到 ${a.roster.length} 人</span>${note('點名-1', '點名還是跟著梯次：從課程頁「梯次與學員」展開梯次後按「點名」進來。版面照核心清單版型，和正式程式的點名頁同一套；這次新增簽退、整批補登、請假與早退、出席率總表、點名規則')}</div><p class="${C.muted}">${esc(co[0])}・${esc(r.courseName)}</p></div></div>`;
   if (!a.roster.length) return wrap(`${head}<div class="${C.card}">${tmEmpty('這個梯次還沒有學員', '先到課程頁的梯次把學員加進來，再回來點名。')}</div>`);
   const kpi = ses ? kpiRow([
     { key: 'in', label: '已簽到', value: cnt(x => x.x.in), unit: '人', dot: 'rgb(0, 189, 125)', fg: ['#008357', '#00bd7d'] },
     ...(a.rule.out ? [{ key: 'out', label: '已簽退', value: cnt(x => x.x.out), unit: '人', dot: 'rgb(0, 72, 150)', fg: ['#004896', '#608dbd'] }] : []),
-    { key: 'issue', label: a.rule.out ? '遲到、早退、未簽退' : '遲到', value: cnt(x => attIssue(x.st)), unit: '人', dot: 'rgb(242, 159, 37)', fg: ['#9d6718', '#f29f25'], filter: 1 },
+    ...(issueLabel ? [{ key: 'issue', label: issueLabel, value: cnt(x => attIssue(x.st)), unit: '人', dot: 'rgb(242, 159, 37)', fg: ['#9d6718', '#f29f25'], filter: 1 }] : []),
     { key: 'miss', label: s.closed ? '缺席' : '尚未簽到', value: cnt(x => attMiss(x.st)), unit: '人', dot: 'var(--smarter-color-error)', filter: 1 },
-    { key: 'leave', label: '請假', value: cnt(x => x.st === 'leave'), unit: '人', dot: 'rgb(247, 181, 0)', fg: ['#936c00', '#f7b500'] },
+    ...(a.rule.leave ? [{ key: 'leave', label: '請假', value: cnt(x => x.st === 'leave'), unit: '人', dot: 'rgb(247, 181, 0)', fg: ['#936c00', '#f7b500'] }] : []),
   ], '點名統計', 'att-kpi', AU.status) : '';
   const n = AU.sel.size;
   /* 工具列：核心 StandardListToolbar。主要動作（開始簽到）在左側第一顆，簽退用同一種按鈕接在後面 */
@@ -2769,22 +2771,22 @@ VIEWS.att = cur => {
       ${ses ? `<label class="sr-only" for="att-si">場次</label><select id="att-si" data-att="si" class="${C.tbSelect}">${a.sessions.map((x, i) => `<option value="${i}"${i === AU.si ? ' selected' : ''}>${attSesText(x, i)}${x.closed ? '（已結束）' : ''}</option>`).join('')}</select>` : ''}
       ${ses && mng && !s.closed ? `${a.rule.qr ? `<button type="button" id="att-qr-in" data-act="att-qr" data-k="in" aria-label="${s.qr === 'in' ? '顯示簽到 QR' : '開始簽到'}" class="${C.tbAdd}">${ic('qr-code', 'w-3.5 h-3.5')}<span class="${C.smInline}">${s.qr === 'in' ? '顯示簽到 QR' : '開始簽到'}</span></button>${a.rule.out ? tbBtn('att-qr-out', 'att-qr', 'log-out', s.qr === 'out' ? '顯示簽退 QR' : '開始簽退', s.qr === 'out', 'data-k="out"') : ''}` : ''}${tbBtn('att-close', 'att-close', 'check', '結束這一場')}` : ''}
       ${ses && s.closed ? `<span class="${C.badgeDraft}">這一場已結束</span>` : ''}
-      ${ses && mng && n ? `<span class="text-xs text-muted-foreground">已選 ${n} 人</span>${tbBtn('att-bulk-in', 'att-bulk', 'log-in', '補登簽到', false, 'data-k="in"')}${a.rule.out ? tbBtn('att-bulk-out', 'att-bulk', 'log-out', '補登簽退', false, 'data-k="out"') : ''}${tbBtn('att-bulk-leave', 'att-bulk', 'calendar-days', '標記請假', false, 'data-k="leave"')}` : ''}
+      ${ses && mng && n ? `<span class="text-xs text-muted-foreground">已選 ${n} 人</span>${a.rule.manual ? tbBtn('att-bulk-in', 'att-bulk', 'log-in', '補登簽到', false, 'data-k="in"') : ''}${a.rule.manual && a.rule.out ? tbBtn('att-bulk-out', 'att-bulk', 'log-out', '補登簽退', false, 'data-k="out"') : ''}${a.rule.leave ? tbBtn('att-bulk-leave', 'att-bulk', 'calendar-days', '標記請假', false, 'data-k="leave"') : ''}` : ''}
       ${ses && AU.status ? `<button type="button" id="att-clear" data-act="att-clear" class="${C.clearAll}">${ic('x', C.i35)}清除篩選</button>` : ''}</div>
     <div class="${C.toolbarR}">${seg([['session', '依場次', 'calendar-days'], ['total', '出席率總表', 'list-checks']], AU.view, 'att-view', '檢視方式')}${mng ? tbBtn('att-rule', 'att-rule', 'settings', '點名規則') : ''}${tbBtn('att-export', 'att-export', 'download', '匯出')}</div></div>`;
-  const sesTable = () => subTable([...(mng ? [`<input type="checkbox" id="att-all" data-att="all" aria-label="全選這一頁" ${rows.length && rows.every(x => AU.sel.has(x.p.name)) ? 'checked' : ''} class="${C.fCheck}">`] : []), '學員', '部門', '狀態', '簽到', ...(a.rule.out ? ['簽退'] : []), '實得時數', '備註', ...(mng ? ['動作'] : [])],
-    rows.map(({ p, i, x, st }) => `<tr class="bg-card">${mng ? `<td class="${C.td}"><input type="checkbox" id="att-c-${i}" data-att="row" value="${esc(p.name)}" aria-label="選取 ${esc(p.name)}" ${AU.sel.has(p.name) ? 'checked' : ''} class="${C.fCheck}"></td>` : ''}<td class="${C.td}">${esc(p.name)}</td><td class="${C.td}">${esc(p.dept)}</td><td class="${C.td}">${attBadge(st)}</td><td class="${C.td}">${attWhen(x.in, x.inBy)}</td>${a.rule.out ? `<td class="${C.td}">${attWhen(x.out, x.outBy)}</td>` : ''}<td class="${C.td}">${x.in && !x.leave && !(a.rule.out && !x.out && !s.closed) ? attHours(a, s, x).toFixed(1) + ' 小時' : '—'}</td><td class="${C.td}">${x.remark ? esc(x.remark) : '—'}</td>
+  const sesTable = () => subTable([...(mng ? [`<input type="checkbox" id="att-all" data-att="all" aria-label="全選這一頁" ${rows.length && rows.every(x => AU.sel.has(x.p.name)) ? 'checked' : ''} class="${C.fCheck}">`] : []), '學員', '部門', '狀態', '簽到', ...(a.rule.out ? ['簽退'] : []), ...(a.rule.hours ? ['實得時數'] : []), '備註', ...(mng ? ['動作'] : [])],
+    rows.map(({ p, i, x, st }) => `<tr class="bg-card">${mng ? `<td class="${C.td}"><input type="checkbox" id="att-c-${i}" data-att="row" value="${esc(p.name)}" aria-label="選取 ${esc(p.name)}" ${AU.sel.has(p.name) ? 'checked' : ''} class="${C.fCheck}"></td>` : ''}<td class="${C.td}">${esc(p.name)}</td><td class="${C.td}">${esc(p.dept)}</td><td class="${C.td}">${attBadge(st)}</td><td class="${C.td}">${attWhen(x.in, x.inBy)}</td>${a.rule.out ? `<td class="${C.td}">${attWhen(x.out, x.outBy)}</td>` : ''}${a.rule.hours ? `<td class="${C.td}">${x.in && !x.leave && !(a.rule.out && !x.out && !s.closed) ? attHours(a, s, x).toFixed(1) + ' 小時' : '—'}</td>` : ''}<td class="${C.td}">${x.remark ? esc(x.remark) : '—'}</td>
       ${mng ? `<td class="${C.td}"><div class="flex items-center gap-1">${!x.in && !x.leave && a.rule.manual ? `<button type="button" id="att-in-${i}" data-act="att-mark" data-k="in" data-i="${i}" aria-label="補登 ${esc(p.name)} 的簽到" title="補登簽到" class="${C.rowAct}">${ic('log-in', C.i4)}</button>` : ''}${x.in && !x.out && a.rule.out && a.rule.manual ? `<button type="button" id="att-out-${i}" data-act="att-mark" data-k="out" data-i="${i}" aria-label="補登 ${esc(p.name)} 的簽退" title="補登簽退" class="${C.rowAct}">${ic('log-out', C.i4)}</button>` : ''}<button type="button" id="att-ed-${i}" data-act="att-edit" data-i="${i}" aria-label="編輯 ${esc(p.name)} 的點名紀錄" title="編輯" class="${C.rowAct}">${ic('pen-line', C.i4)}</button></div></td>` : ''}</tr>`).join(''));
-  const totTable = () => subTable(['學員', '部門', ...a.sessions.map((x, i) => `第 ${i + 1} 場`), '出席率', '實得時數', ...(a.rule.rate ? ['完課門檻'] : [])],
-    a.roster.map(p => { const t = attTotal(a, p.name); return `<tr class="bg-card"><td class="${C.td}">${esc(p.name)}</td><td class="${C.td}">${esc(p.dept)}</td>${a.sessions.map((x, i) => `<td class="${C.td}">${attBadge(attStatus(a, x, a.rec[i][p.name]))}</td>`).join('')}<td class="${C.td}">${t.rate == null ? '—' : t.rate + '%'}</td><td class="${C.td}">${t.hrs.toFixed(1)}／${t.all.toFixed(1)} 小時</td>${a.rule.rate ? `<td class="${C.td}">${t.rate == null ? '—' : t.rate >= a.rule.rate ? `<span class="${C.badgeLive}">達標</span>` : `<span class="${ATT_ST.absent[1]}">未達 ${a.rule.rate}%</span>`}</td>` : ''}</tr>`; }).join(''));
+  const totTable = () => subTable(['學員', '部門', ...a.sessions.map((x, i) => `第 ${i + 1} 場`), '出席率', ...(a.rule.hours ? ['實得時數'] : []), ...(attGate(a) ? ['完課門檻'] : [])],
+    a.roster.map(p => { const t = attTotal(a, p.name); return `<tr class="bg-card"><td class="${C.td}">${esc(p.name)}</td><td class="${C.td}">${esc(p.dept)}</td>${a.sessions.map((x, i) => `<td class="${C.td}">${attBadge(attStatus(a, x, a.rec[i][p.name]))}</td>`).join('')}<td class="${C.td}">${t.rate == null ? '—' : t.rate + '%'}</td>${a.rule.hours ? `<td class="${C.td}">${t.hrs.toFixed(1)}／${t.all.toFixed(1)} 小時</td>` : ''}${attGate(a) ? `<td class="${C.td}">${t.rate == null ? '—' : t.rate >= attGate(a) ? `<span class="${C.badgeLive}">達標</span>` : `<span class="${ATT_ST.absent[1]}">未達 ${attGate(a)}%</span>`}</td>` : ''}</tr>`; }).join(''));
   wrap(`${head}${kpi}<div class="${C.card} overflow-visible py-3 sm:py-4 space-y-2">${toolbar}
       <div class="mx-4 sm:mx-5">${ses ? (rows.length ? sesTable() : tmEmpty('沒有符合條件的學員', '清除篩選後再看一次。', 'search')) : totTable()}</div>
-      <p class="px-4 sm:px-5 pt-1 text-xs text-muted-foreground">${ses ? `狀態依簽到、簽退時間自動判斷：開始後超過 ${a.rule.lateMin} 分鐘算遲到${a.rule.out ? `，結束前 ${a.rule.earlyMin} 分鐘以上離開算早退，沒有簽退的這一場時數不計` : ''}。人工補登會記錄操作人與時間。` : `出席率只算已結束的場次；出席、遲到、早退都算有到，缺席、未簽退、請假不算。${a.rule.rate ? `完課需要出席率 ${a.rule.rate}% 以上。` : ''}`}${note('點名-2', ses ? '新增：簽退時間欄、實得時數、請假／早退／未簽退三種狀態、勾選後整批補登。現有的只有出席、遲到、缺席，而且要一人一人改' : '新增：每個人各場次的出席狀況、出席率、實得時數，以及有沒有達到完課門檻。現有系統沒有這張表，也沒有用出席率擋完課')}</p></div>`);
+      <p class="px-4 sm:px-5 pt-1 text-xs text-muted-foreground">${ses ? `${[a.rule.late && `開始後超過 ${a.rule.lateMin} 分鐘簽到算遲到`, a.rule.out && a.rule.early && `結束前 ${a.rule.earlyMin} 分鐘以上簽退算早退`, a.rule.out && a.rule.hours && '沒有簽退的這一場時數不計'].filter(Boolean).join('；') || '目前只記有沒有簽到，不判斷遲到與早退'}。人工補登會記錄操作人與時間。這些判斷都可以在「點名規則」開或關。` : `出席率只算已結束的場次；出席、遲到、早退都算有到，缺席、未簽退、請假不算。${attGate(a) ? `完課需要出席率 ${attGate(a)}% 以上。` : '出席率目前只供參考，不影響完課；要列入完課條件，到「點名規則」打開。'}`}${note('點名-2', ses ? '新增：簽退時間欄、實得時數、請假／早退／未簽退三種狀態、勾選後整批補登。現有的只有出席、遲到、缺席，而且要一人一人改' : '新增：每個人各場次的出席狀況、出席率、實得時數，以及有沒有達到完課門檻。現有系統沒有這張表，也沒有用出席率擋完課')}</p></div>`);
 };
 /* 視窗：編輯一筆點名紀錄 */
 function exdAttEdit() { const a = attOf(CUR.id, CUR.ck), e = EXD.ae, p = a.roster[e.i], s = a.sessions[AU.si];
   return exDlgShell(`編輯點名紀錄：${esc(p.name)}`, attSesText(s, AU.si),
-    `<div class="${C.grid}">${attCheck('ae-leave', 'ae-leave', '這一場請假', e.leave, '請假不算缺席，也不計時數。')}
+    `<div class="${C.grid}">${a.rule.leave ? attCheck('ae-leave', 'ae-leave', '這一場請假', e.leave, '請假不算缺席，也不計時數。') : ''}
       <div class="${cx(C.grid, C.g22)}"><div><label class="${C.fLabel}" for="ae-in">簽到時間</label><input id="ae-in" data-att="ae-in" type="time" class="${C.fInput}" value="${e.in}"${e.leave ? ' disabled' : ''}></div>${a.rule.out ? `<div><label class="${C.fLabel}" for="ae-out">簽退時間</label><input id="ae-out" data-att="ae-out" type="time" class="${C.fInput}" value="${e.out}"${e.leave ? ' disabled' : ''}></div>` : ''}</div>
       <div><label class="${C.fLabel}" for="ae-remark">備註<span class="${C.fReq}">*</span></label><textarea id="ae-remark" data-att="ae-remark" rows="2" class="${C.fTextarea}" placeholder="例：忘記帶手機，講師補登">${esc(e.remark)}</textarea><p class="${C.fHelp}">修改紀錄一定要寫原因，會連同操作人與時間一起留存。</p></div></div>`,
     `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="att-edit-ok" class="${C.btnP}">儲存</button>`); }
@@ -2799,13 +2801,20 @@ function exdAttQr() { const a = attOf(CUR.id, CUR.ck), s = a.sessions[AU.si], ou
       <p class="text-xs text-muted-foreground">原型專用：<button type="button" id="aq-sim" data-act="att-sim" class="text-primary underline">模擬一位學員掃碼</button>・<a href="#" data-go="${attCheckinPath(CUR.id, CUR.ck, AU.si)}" class="text-primary underline">看學員掃碼後的畫面</a></p></div>`,
     `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">關閉視窗，繼續開放</button><button type="button" id="exd-ok" data-act="att-qr-stop" class="${C.btnP}">停止${w}</button>`); }
 /* 視窗：點名規則（跟著梯次） */
-function exdAttRule() { const e = EXD.ar, num = (id, k, label, help, off) => `<div><label class="${C.fLabel}" for="${id}">${label}</label><input id="${id}" data-att="${k}" type="number" min="0" class="${C.fInput}" value="${e[k.slice(3)]}"${off ? ' disabled' : ''}><p class="${C.fHelp}">${help}</p></div>`;
-  return exDlgShell('點名規則', '規則跟著這個梯次，改了之後所有場次的狀態會重新判斷。',
-    `<div class="${C.grid}"><fieldset class="space-y-2"><legend class="${C.fLabel}">開放的點名方式</legend>${attCheck('ar-qr', 'ar-qr', 'QR 碼：學員用手機掃', e.qr)}${attCheck('ar-manual', 'ar-manual', '人工補登：講師或承辦在名冊上補登', e.manual)}${attCheck('ar-badge', 'ar-badge', '識別證：講師掃學員的識別證', e.badge)}</fieldset>
-      ${attCheck('ar-out', 'ar-out', '下課要簽退', e.out, '打開後名冊多一欄簽退時間，可以判斷早退，並用簽到到簽退的時間算實得時數。')}
-      <div class="${cx(C.grid, C.g22)}">${num('ar-lateMin', 'ar-lateMin', '遲到寬限（分鐘）', '開始後超過這個時間才簽到，算遲到。')}${num('ar-earlyMin', 'ar-earlyMin', '早退寬限（分鐘）', '結束前超過這個時間就簽退，算早退。', !e.out)}</div>
-      ${num('ar-rate', 'ar-rate', '完課需要的出席率（%）', '0＝不看出席率。設了之後，出席率不夠的學員就算單元都學完也不算完課。')}
-      ${attCheck('ar-geo', 'ar-geo', '要在上課地點附近才能簽到、簽退', e.geo)}${attCheck('ar-sign', 'ar-sign', '簽到後要學員簽名確認', e.sign)}</div>`,
+/* 開關：核心 Switch（packages/ui/src/components/switch.tsx），class 照抄 */
+const CORE_SW = 'peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input';
+const CORE_SW_THUMB = 'pointer-events-none block h-4 w-4 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0';
+const attSwitch = (k, label, help, on, off) => `<div class="flex items-start justify-between gap-3"><div class="min-w-0"><p id="ar-l-${k}" class="${C.fLabel}">${label}</p>${help ? `<p class="${C.fHelp}">${help}</p>` : ''}</div><button type="button" role="switch" id="ar-${k}" data-act="att-sw" data-k="${k}" aria-checked="${!!on}" aria-labelledby="ar-l-${k}" data-state="${on ? 'checked' : 'unchecked'}"${off ? ' disabled' : ''} class="${CORE_SW}"><span data-state="${on ? 'checked' : 'unchecked'}" class="${CORE_SW_THUMB}"></span></button></div>`;
+function exdAttRule() { const e = EXD.ar, num = (k, label, help) => `<div><label class="${C.fLabel}" for="ar-${k}">${label}</label><input id="ar-${k}" data-att="ar-${k}" type="number" min="0" class="${C.fInput}" value="${e[k]}"><p class="${C.fHelp}">${help}</p></div>`;
+  const grp = (title, inner) => `<fieldset class="space-y-3"><legend class="text-sm font-semibold text-foreground">${title}</legend>${inner}</fieldset>`;
+  return exDlgShell('點名規則', '每一項都可以開或關，規則跟著這個梯次。改了之後所有場次的狀態會重新判斷。',
+    `<div class="${CORE.stack}">
+      ${grp('點名方式', attSwitch('qr', 'QR 碼', '學員用手機掃講師投影的 QR 碼。', e.qr) + attSwitch('manual', '人工補登', '講師或承辦在名冊上補登，可以整批。', e.manual) + attSwitch('badge', '識別證', '講師掃學員的識別證。', e.badge))}
+      ${grp('簽退與時數', attSwitch('out', '下課要簽退', '名冊多一欄簽退時間。', e.out) + attSwitch('hours', '計算實得時數', e.out ? '用簽到到簽退的時間算；沒有簽退，這一場不計。' : '沒有開簽退時，從簽到算到場次結束。', e.hours))}
+      ${grp('狀態判斷', attSwitch('late', '判斷遲到', '關掉後只記有沒有簽到。', e.late) + (e.late ? num('lateMin', '遲到寬限（分鐘）', '開始後超過這個時間才簽到，算遲到。') : '') + attSwitch('early', '判斷早退', e.out ? '結束前太早簽退算早退。' : '要先打開「下課要簽退」。', e.out && e.early, !e.out) + (e.out && e.early ? num('earlyMin', '早退寬限（分鐘）', '結束前超過這個時間就簽退，算早退。') : '') + attSwitch('leave', '可以標記請假', '請假不算缺席，也不算有到。', e.leave))}
+      ${grp('完課與學員', attSwitch('gate', '出席率列入完課條件', '關掉時出席率只供參考，不影響完課。', e.gate) + (e.gate ? num('rate', '完課需要的出席率（%）', '出席率不夠的學員，就算單元都學完也不算完課。') : '') + attSwitch('mine', '學員可以看自己的出席紀錄', '學員在課程頁看得到每一場的簽到、簽退與狀態。', e.mine))}
+      ${grp('防代簽', attSwitch('geo', '要在上課地點附近', '簽到、簽退都會檢查定位。', e.geo) + attSwitch('sign', '簽到後要簽名確認', '', e.sign))}
+      <p>${note('點名-5', '每一項功能都能依梯次開或關，用核心的開關元件（Switch）。出席率要不要列入完課條件由這裡決定，關掉就只供參考')}</p></div>`,
     `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="att-rule-ok" class="${C.btnP}">儲存規則</button>`); }
 
 /* 學員：掃碼後的簽到／簽退畫面（簽退和簽到同一個畫面、同一種按鈕） */
@@ -2816,24 +2825,24 @@ VIEWS.checkin = cur => {
   const x = a.rec[cur.si][me.name] || {}, st = attStatus(a, s, x);
   const btn = (k, label, icon) => `<button type="button" id="ck-${k}" data-act="ck-do" data-k="${k}" class="${CORE.act} hover:opacity-90 w-full justify-center" style="${CORE.actSolidStyle}">${ic(icon, C.i4)}${label}</button>`;
   const okMsg = t => `<p class="text-sm font-medium text-success-on-surface" role="status">${ic('check', C.i4 + ' inline-block')} ${t}</p>`;
-  const action = x.leave ? `<p class="${C.muted}">這一場你請假了，不用簽到。</p>`
+  const action = x.leave && a.rule.leave ? `<p class="${C.muted}">這一場你請假了，不用簽到。</p>`
     : s.closed ? `<p class="${C.muted}">這一場點名已經結束。需要補登請找講師或課程承辦。</p>`
     : s.qr === 'in' ? (x.in ? okMsg(`已簽到 ${x.in}`) : btn('in', '簽到', 'log-in'))
-    : s.qr === 'out' ? (!x.in ? `<p class="${C.muted}">你還沒有簽到，請先找講師補登簽到，再簽退。</p>` : x.out ? okMsg(`已簽退 ${x.out}，這一場實得 ${attHours(a, s, x).toFixed(1)} 小時`) : btn('out', '簽退', 'log-out'))
+    : s.qr === 'out' ? (!x.in ? `<p class="${C.muted}">你還沒有簽到，請先找講師補登簽到，再簽退。</p>` : x.out ? okMsg(`已簽退 ${x.out}${a.rule.hours ? `，這一場實得 ${attHours(a, s, x).toFixed(1)} 小時` : ''}`) : btn('out', '簽退', 'log-out'))
     : `<p class="${C.muted}">目前沒有開放簽到或簽退。講師開放後，請再掃一次 QR 碼。</p>`;
   const row = (k, v) => `<div class="flex items-center justify-between gap-3"><dt class="text-xs text-muted-foreground">${k}</dt><dd class="text-sm text-foreground">${v}</dd></div>`;
   wrap(`<section class="${C.card} ${CORE.cardPad} space-y-4"><div><h1 id="ck-title" tabindex="-1" class="smarter-page-title font-bold text-foreground" style="white-space:normal">${s.qr === 'out' ? '簽退' : '簽到'}</h1><p class="${C.muted}">${esc(r.courseName)}</p></div>
       <dl class="space-y-2">${row('梯次', esc(co[0]))}${row('場次', attSesText(s, cur.si))}${row('學員', esc(me.name))}${row('簽到', x.in || '—')}${a.rule.out ? row('簽退', x.out || '—') : ''}${row('狀態', attBadge(st))}</dl>
       <div id="ck-act" aria-live="polite">${action}</div>
-      ${a.rule.out && s.qr === 'in' && x.in ? `<p class="${C.muted}">下課前講師會開放簽退，記得再掃一次 QR 碼簽退；沒有簽退，這一場的時數不計。</p>` : ''}${note('點名-3', '學員掃碼後的畫面。簽退和簽到用同一個畫面、同一種按鈕，只差標題與按鈕文字。新增：畫面上直接看得到自己的簽到、簽退時間與狀態')}</section>
+      ${a.rule.out && s.qr === 'in' && x.in ? `<p class="${C.muted}">下課前講師會開放簽退，記得再掃一次 QR 碼簽退${a.rule.hours ? '；沒有簽退，這一場的時數不計' : ''}。</p>` : ''}${note('點名-3', '學員掃碼後的畫面。簽退和簽到用同一個畫面、同一種按鈕，只差標題與按鈕文字。新增：畫面上直接看得到自己的簽到、簽退時間與狀態')}</section>
     <p class="text-xs text-muted-foreground"><label>原型專用・講師目前開放的是：<select id="ck-qr" data-att="ck-qr" aria-label="講師目前開放的是" class="${C.tbSelect}">${[['', '沒有開放'], ['in', '簽到'], ['out', '簽退']].map(([v, t]) => `<option value="${v}"${(s.qr || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>　原型的時間固定在 ${PROTO_NOW.slice(11)}，簽退時間以場次結束後 1 分鐘示意。</p>`);
 };
 /* 學員：課程頁「梯次」底下自己的出席紀錄 */
-function attMine(r) { const a = attOf(r.id, 'c0'), me = a.roster[0], co = wsx(r.id).cohorts[0]; if (!me || !co) return '';
+function attMine(r) { const a = attOf(r.id, 'c0'), me = a.roster[0], co = wsx(r.id).cohorts[0]; if (!me || !co || !a.rule.mine) return '';
   const t = attTotal(a, me.name), open = a.sessions.findIndex(s => !s.closed);
   return `<section class="${C.card} ${CORE.cardPad} space-y-4"><div class="flex flex-wrap items-center gap-2"><h2 class="${C.h2}">我的出席</h2>${note('點名-4', '新增：學員在課程頁看得到自己每一場的簽到、簽退、狀態、實得時數與出席率。現有系統學員只能掃碼，看不到自己的紀錄')}</div>
-    <p class="${C.muted}">${esc(co[0])}・出席率 ${t.rate == null ? '—' : t.rate + '%'}${a.rule.rate ? `（完課需要 ${a.rule.rate}% 以上）` : ''}・實得 ${t.hrs.toFixed(1)}／${t.all.toFixed(1)} 小時</p>
-    ${subTable(['場次', '簽到', ...(a.rule.out ? ['簽退'] : []), '狀態', '實得時數'], a.sessions.map((s, i) => { const x = a.rec[i][me.name] || {}; return `<tr class="bg-card"><td class="${C.td}">${attSesText(s, i)}</td><td class="${C.td}">${x.in || '—'}</td>${a.rule.out ? `<td class="${C.td}">${x.out || '—'}</td>` : ''}<td class="${C.td}">${attBadge(attStatus(a, s, x))}</td><td class="${C.td}">${x.in && !x.leave && !(a.rule.out && !x.out && !s.closed) ? attHours(a, s, x).toFixed(1) + ' 小時' : '—'}</td></tr>`; }).join(''))}
+    <p class="${C.muted}">${esc(co[0])}・出席率 ${t.rate == null ? '—' : t.rate + '%'}${attGate(a) ? `（完課需要 ${attGate(a)}% 以上）` : ''}${a.rule.hours ? `・實得 ${t.hrs.toFixed(1)}／${t.all.toFixed(1)} 小時` : ''}</p>
+    ${subTable(['場次', '簽到', ...(a.rule.out ? ['簽退'] : []), '狀態', ...(a.rule.hours ? ['實得時數'] : [])], a.sessions.map((s, i) => { const x = a.rec[i][me.name] || {}; return `<tr class="bg-card"><td class="${C.td}">${attSesText(s, i)}</td><td class="${C.td}">${x.in || '—'}</td>${a.rule.out ? `<td class="${C.td}">${x.out || '—'}</td>` : ''}<td class="${C.td}">${attBadge(attStatus(a, s, x))}</td>${a.rule.hours ? `<td class="${C.td}">${x.in && !x.leave && !(a.rule.out && !x.out && !s.closed) ? attHours(a, s, x).toFixed(1) + ' 小時' : '—'}</td>` : ''}</tr>`; }).join(''))}
     ${open >= 0 ? `<div><button type="button" id="att-mine-go" data-go="${attCheckinPath(r.id, 'c0', open)}" class="${C.btnO}">${ic('qr-code', C.i4)}掃碼簽到／簽退</button><p class="${C.fHelp}">正式系統是用手機掃講師投影的 QR 碼，這顆按鈕只是讓原型可以走到那個畫面。</p></div>` : ''}</section>`; }
 
 document.addEventListener('change', e => { const t = e.target, k = t.dataset && t.dataset.att; if (!k) return;
@@ -2842,7 +2851,7 @@ document.addEventListener('change', e => { const t = e.target, k = t.dataset && 
   if (k === 'row') { if (t.checked) AU.sel.add(t.value); else AU.sel.delete(t.value); return VIEWS.att(CUR); }
   if (k === 'ck-qr') { attOf(CUR.id, CUR.ck).sessions[CUR.si].qr = t.value || null; return VIEWS.checkin(CUR); }
   if (k.startsWith('ae-')) { EXD.ae[k.slice(3)] = t.type === 'checkbox' ? t.checked : t.value; if (k === 'ae-leave') { exDlg(); $('#ae-leave')?.focus(); } return; }
-  if (k.startsWith('ar-')) { EXD.ar[k.slice(3)] = t.type === 'checkbox' ? t.checked : Math.max(0, Number(t.value) || 0); if (k === 'ar-out') { exDlg(); $('#ar-out')?.focus(); } } });
+  if (k.startsWith('ar-')) EXD.ar[k.slice(3)] = Math.max(0, Number(t.value) || 0); });
 document.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.att === 'ae-remark') EXD.ae.remark = t.value; });
 Object.assign(ACT, {
   'att-kpi': el => { AU.status = AU.status === el.dataset.k ? '' : el.dataset.k; VIEWS.att(CUR); },
@@ -2863,7 +2872,7 @@ Object.assign(ACT, {
     if (!hit.length) return toast(k === 'in' ? '選取的人都已經簽到或請假' : k === 'out' ? '選取的人裡沒有「已簽到、還沒簽退」的' : '選取的人都已經是請假');
     exConfirm({ title: `${w}：${hit.length} 人`, desc: `${hit.map(esc).join('、')}。${k === 'leave' ? '原本的簽到、簽退時間會清掉。' : `時間記為 ${k === 'in' ? s.from : s.to}，方式記為「人工補登」。`}會記錄操作人與時間。${hit.length < names.length ? `選取的另外 ${names.length - hit.length} 人不適用，不會變動。` : ''}`, ok: w, opener: el.id,
       fn: () => { hit.forEach(n => { const x = attRec(a, AU.si, n); if (k === 'leave') a.rec[AU.si][n] = { leave: true, remark: '整批標記請假' }; else { x[k] = k === 'in' ? s.from : s.to; x[k + 'By'] = 'manual'; } }); AU.sel.clear(); VIEWS.att(CUR); toast(`已${w} ${hit.length} 人`); $('#att-si')?.focus({ preventScroll: true }); } }); },
-  'att-edit': el => { const a = attOf(CUR.id, CUR.ck), i = Number(el.dataset.i), x = a.rec[AU.si][a.roster[i].name] || {}; Object.assign(EXD, { kind: 'attedit', ae: { i, in: x.in || '', out: x.out || '', leave: !!x.leave, remark: x.remark || '' }, opener: el.id }); exDlg(); $('#ae-leave')?.focus(); },
+  'att-edit': el => { const a = attOf(CUR.id, CUR.ck), i = Number(el.dataset.i), x = a.rec[AU.si][a.roster[i].name] || {}; Object.assign(EXD, { kind: 'attedit', ae: { i, in: x.in || '', out: x.out || '', leave: !!x.leave && a.rule.leave, remark: x.remark || '' }, opener: el.id }); exDlg(); ($('#ae-leave') || $('#ae-in'))?.focus(); },
   'att-edit-ok': () => { const a = attOf(CUR.id, CUR.ck), e = EXD.ae, name = a.roster[e.i].name, old = a.rec[AU.si][name] || {}, bad = (msg, sel) => { toast(msg); $(sel)?.focus(); };
     if (!e.leave && e.in && e.out && tmin(e.out) <= tmin(e.in)) return bad('簽退時間要晚於簽到時間', '#ae-out');
     if (!e.leave && e.out && !e.in) return bad('有簽退時間，就要有簽到時間', '#ae-in');
@@ -2871,8 +2880,9 @@ Object.assign(ACT, {
     a.rec[AU.si][name] = e.leave ? { leave: true, remark: e.remark.trim() } : { in: e.in, out: a.rule.out ? e.out : old.out, inBy: e.in ? (e.in === old.in ? old.inBy : 'manual') : undefined, outBy: e.out ? (e.out === old.out ? old.outBy : 'manual') : undefined, remark: e.remark.trim() };
     const o = EXD.opener; EXD.kind = null; exDlg(); VIEWS.att(CUR); document.getElementById(o)?.focus({ preventScroll: true }); toast('點名紀錄已儲存'); },
   'att-rule': el => { Object.assign(EXD, { kind: 'attrule', ar: { ...attOf(CUR.id, CUR.ck).rule }, opener: el.id }); exDlg(); $('#ar-qr')?.focus(); },
-  'att-rule-ok': () => { const e = EXD.ar; if (!e.qr && !e.manual && !e.badge) { toast('至少要開放一種點名方式'); return $('#ar-qr')?.focus(); } if (e.rate > 100) { toast('出席率最多 100'); return $('#ar-rate')?.focus(); }
-    const a = attOf(CUR.id, CUR.ck); a.rule = { ...e }; if (!e.out) a.sessions.forEach(s => { if (s.qr === 'out') s.qr = null; }); if (!e.qr) a.sessions.forEach(s => { s.qr = null; });
+  'att-sw': el => { const k = el.dataset.k, tops = [...document.querySelectorAll('#ex-dlg *')].map(n => n.scrollTop); EXD.ar[k] = !EXD.ar[k]; exDlg(); document.querySelectorAll('#ex-dlg *').forEach((n, i) => { if (tops[i]) n.scrollTop = tops[i]; }); $(`#ar-${k}`)?.focus({ preventScroll: true }); },   // 重畫視窗時留住捲動位置
+  'att-rule-ok': () => { const e = EXD.ar; if (!e.qr && !e.manual && !e.badge) { toast('至少要開放一種點名方式'); return $('#ar-qr')?.focus(); } if (e.gate && e.rate > 100) { toast('出席率最多 100'); return $('#ar-rate')?.focus(); }
+    const a = attOf(CUR.id, CUR.ck); a.rule = { ...e }; AU.status = ''; if (!e.out) a.sessions.forEach(s => { if (s.qr === 'out') s.qr = null; }); if (!e.qr) a.sessions.forEach(s => { s.qr = null; });
     const o = EXD.opener; EXD.kind = null; exDlg(); VIEWS.att(CUR); document.getElementById(o)?.focus({ preventScroll: true }); toast('點名規則已儲存'); },
   'ck-do': el => { const a = attOf(CUR.id, CUR.ck), s = a.sessions[CUR.si], k = el.dataset.k, x = attRec(a, CUR.si, a.roster[0].name); x[k] = k === 'in' ? PROTO_NOW.slice(11) : tfmt(tmin(s.to) + 1); x[k + 'By'] = 'qr'; VIEWS.checkin(CUR); $('#ck-title')?.focus({ preventScroll: true }); toast(k === 'in' ? '簽到成功' : '簽退成功'); },
 });
