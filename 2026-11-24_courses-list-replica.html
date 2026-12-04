@@ -996,7 +996,11 @@ const ws = id => (WS[id] ||= {
     { t: '12/10 起改用新版作業前檢核表', b: '新版檢核表多了兩個項目，請先看附件。', status: 'normal', from: '2026-12-10T09:00', to: '', at: '2026-12-02T16:00', files: [{ name: '作業前檢核表_新版.pdf', size: 356000 }], roles: ['學員', '講師'], liveAt: '' },
     { t: '年度回訓時間調查', b: '', status: 'draft', from: '', to: '', at: '2026-12-01T11:00', files: [], roles: [], liveAt: '' },
     { t: '12/02 梯次集合地點：一廠 B 區', b: '請提早 10 分鐘到場，著安全鞋。', status: 'important', from: '', to: '', at: '2026-11-20T09:00', files: [{ name: '一廠B區位置圖.pdf', size: 482000 }], roles: ['學員'], liveAt: '2026-11-20T09:00' },
-    { t: '上課前請先完成線上安全須知', b: '完成後才能參加實作。', status: 'normal', from: '', to: '', at: '2026-11-12T14:30', files: [], roles: ['學員'], liveAt: '2026-11-12T14:30' }] : [], cohorts: id === 'C-2026-0004' ? [['2026 第 4 季', '實體', '12/02 – 12/03', '18 / 30', { code: 'CO-2026-0004-01', from: '2026-12-02', to: '2026-12-03', cap: 30 }]] : [],
+    { t: '上課前請先完成線上安全須知', b: '完成後才能參加實作。', status: 'normal', from: '', to: '', at: '2026-11-12T14:30', files: [], roles: ['學員'], liveAt: '2026-11-12T14:30' }] : [],
+  threads: id === 'C-2026-0004' ? [
+    { t: '實作考核可以自備安全帽嗎？', b: '想確認現場有沒有提供。', status: 'normal', from: '', to: '', at: '2026-11-28T15:20', files: [], roles: [], liveAt: '' },
+    { t: '第二梯次的停車資訊', b: '一廠 B 區旁的停車場當天開放。', status: 'normal', from: '', to: '', at: '2026-11-25T10:05', files: [], roles: [], liveAt: '' }] : [],
+  cohorts: id === 'C-2026-0004' ? [['2026 第 4 季', '實體', '12/02 – 12/03', '18 / 30', { code: 'CO-2026-0004-01', from: '2026-12-02', to: '2026-12-03', cap: 30 }]] : [],
   comps: id === 'C-2026-0004' ? [['堆高機操作', 'L2 可獨立作業', '是']] : [], audience: id === 'C-2026-0004' ? 'audience' : 'company',
   units: (ROWS.find(r => r.id === id) || {}).enrollmentCount ? [{ id: 'u1', topic: 0, title: '作業前檢查', saved: true, blocks: ['圖文內容', '影片上傳'] }, { id: 'u2', topic: 0, title: '行駛與堆疊安全', saved: true, blocks: ['圖文內容'] }] : [],
   topics: (ROWS.find(r => r.id === id) || {}).enrollmentCount ? ['第一章 安全基礎'] : [],
@@ -1320,13 +1324,14 @@ function masterPanel(r, st) {
 function noticePanel(r, st) {
   const mgr = canEdit(), rows = st.notices.map((n, i) => ({ n, i, s: ntState(n) })).filter(x => mgr || x.s === 'live');
   const mail = n => n.liveAt ? (n.roles.length ? `上架時已寄信給：${n.roles.map(esc).join('、')}` : '上架時沒有寄信') : n.roles.length ? `上架時寄信給：${n.roles.map(esc).join('、')}` : '上架時不寄信';
-  const item = ({ n, i, s }) => `<li class="py-3" data-nt-state="${s}"><div class="flex flex-wrap items-center gap-2">${ic('pin', 'w-4 h-4 text-muted-foreground')}<span class="font-medium text-foreground">${esc(n.t)}</span>${n.status === 'important' ? `<span class="${NT_IMPORTANT}">重要</span>` : ''}${s === 'draft' ? `<span class="${C.badgeDraft}">草稿</span>` : s === 'soon' ? `<span class="${C.badgeOpt}">${ntWhen(n.from)} 上架</span>` : s === 'ended' ? `<span class="${C.badgeDraft}">已下架</span>` : ''}<time datetime="${esc(ntKey(n))}" class="${C.muted}">${ntDate(ntKey(n).slice(0, 10))}</time>${mgr ? `<span class="ml-auto shrink-0">${exIconBtn('notice-edit', `data-i="${i}"`, 'pen-line', `編輯「${esc(n.t)}」`, `nt-e-${i}`)}</span>` : ''}</div>
+  const item = ({ n, i, s }) => `<li class="py-3" data-nt-state="${s}"><div class="flex flex-wrap items-center gap-2">${ic('pin', 'w-4 h-4 text-muted-foreground')}<span class="font-medium text-foreground">${esc(n.t)}</span>${n.status === 'important' ? `<span class="${NT_IMPORTANT}">重要</span>` : ''}${s === 'draft' ? `<span class="${C.badgeDraft}">草稿</span>` : s === 'soon' ? `<span class="${C.badgeOpt}">${ntWhen(n.from)} 上架</span>` : s === 'ended' ? `<span class="${C.badgeDraft}">已下架</span>` : ''}<time datetime="${esc(ntKey(n))}" class="${C.muted}">${ntDate(ntKey(n).slice(0, 10))}</time>${mgr ? `<span class="ml-auto shrink-0 flex items-center gap-1">${exIconBtn('notice-edit', `data-i="${i}"`, 'pen-line', `編輯「${esc(n.t)}」`, `nt-e-${i}`)}${s === 'live' || s === 'ended' ? exIconBtn('notice-unpin', `data-i="${i}"`, 'pin-off', `取消公告「${esc(n.t)}」`, `nt-u-${i}`) : ''}${exIconBtn('notice-del', `data-i="${i}"`, 'trash-2', `刪除「${esc(n.t)}」`, `nt-d-${i}`)}</span>` : ''}</div>
       ${n.b ? `<p class="${C.muted} mt-1" style="white-space:pre-wrap">${esc(n.b)}</p>` : ''}
       ${n.files.length ? `<ul class="mt-2 flex flex-wrap gap-2" aria-label="附件">${n.files.map(f => ntChip(f)).join('')}</ul>` : ''}
       ${mgr ? `<p class="text-xs text-muted-foreground mt-2">${[s === 'live' && n.to ? `${ntWhen(n.to)} 下架` : '', s === 'ended' ? `${ntWhen(n.to)} 已下架` : '', mail(n)].filter(Boolean).join('・')}</p>` : ''}</li>`;
+  const cand = mgr && st.threads.length ? `<section aria-labelledby="nt-cand-h" class="space-y-2"><h3 id="nt-cand-h" class="text-sm font-semibold text-foreground">可設為公告的討論</h3><p class="text-xs text-muted-foreground">設為公告後會顯示在上面的公告清單，學員進入課程就看得到。</p><ul class="space-y-2">${st.threads.map((x, i) => `<li><div class="${C.card} flex items-center gap-3 px-3 py-2"><span class="min-w-0 flex-1 truncate text-sm text-foreground">${esc(x.t)}</span><button type="button" id="nt-pin-${i}" data-act="notice-pin" data-i="${i}" class="${NT_BTN_SM}">${ic('pin', C.i4)}設為公告</button></div></li>`).join('')}</ul></section>` : '';
   const list = rows.length ? `<ul class="divide-y divide-border">${rows.map(item).join('')}</ul>`
     : `<div class="${C.empty}"><div class="${C.emptyIcon}">${ic('megaphone')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">目前沒有公告</p><p class="${C.muted}">${mgr ? '按上方工具列的「發布公告」通知所有學員。' : '講師發布公告後會顯示在這裡。'}</p></div></div>`;
-  return `<section class="${C.card} p-4 sm:p-6 space-y-4"><div class="flex items-center gap-2"><h2 class="${C.h2}">公告</h2>${note('§5.5', '公告＝課程討論的置頂主題（CourseAnnouncementsTab），與課程介紹是不同內容；發布需 training.discussion.moderate')}${note('公告-2', '公告可以選狀態（一般、重要、草稿）、設定開始與結束時間（都可以留白）、加附件、設定上架時寄信給哪些角色。清單照開始時間排序，沒填就用發布時間，新的在前。還沒到開始時間、已過結束時間、草稿，學員都看不到；管理者看得到，並有標示。這些欄位正式程式都還沒有，要加後端')}</div>${list}</section>`;
+  return `<section class="${C.card} p-4 sm:p-6 space-y-4"><div class="flex items-center gap-2"><h2 class="${C.h2}">公告</h2>${note('§5.5', '公告＝課程討論的置頂主題（CourseAnnouncementsTab），與課程介紹是不同內容；發布需 training.discussion.moderate')}${note('公告-2', '公告可以選狀態（一般、重要、草稿）、設定開始與結束時間（都可以留白）、加附件、設定上架時寄信給哪些角色。清單照開始時間排序，沒填就用發布時間，新的在前。還沒到開始時間、已過結束時間、草稿，學員都看不到；管理者看得到，並有標示。這些欄位正式程式都還沒有，要加後端')}${note('公告-3', '管理者可以刪除公告、取消公告（變回一般的課程討論），也可以把課程討論設為公告。取消公告與設為公告正式程式已經有（CourseAnnouncementsTab，文字「取消公告」「設為公告」）；刪除只有後端與 hook，畫面還沒接。草稿和還沒上架的公告不能取消公告，只能刪除，因為變回討論後學員馬上就看得到')}</div>${list}${cand}</section>`;
 }
 /* 對象規則（AudienceRuleEditor.tsx）：維度＋對象＋包含下層部門＋移除；選「全公司」時不顯示（§2 type B 的例子） */
 const AUD_DIM = [['department', '部門'], ['employee_group', '員工群組'], ['user', '指定學員']];
@@ -2065,15 +2070,18 @@ Object.assign(ACT, {
   jump: el => { const st = ws(CUR.id); st.tab = el.dataset.t; st.sub[el.dataset.t] = el.dataset.s; st.editing = null; KEEP_SCROLL = false; VIEWS.ws(CUR); KEEP_SCROLL = true; if (el.dataset.open) setTimeout(() => ACT['cohort-open']($('#co-open') || {}), 0); document.querySelector('[data-act=wsub][aria-selected=true]')?.focus({ preventScroll: true }); },
   edit: el => { ws(CUR.id).editing = el.dataset.k; VIEWS.ws(CUR); setTimeout(() => { const f = $('#view section input, #view section textarea'); f && f.focus({ preventScroll: true }); }, 0); },
   'edit-cancel': () => { ws(CUR.id).editing = null; VIEWS.ws(CUR); },
-  'notice-open': el => { Object.assign(EXD, { kind: 'notice', ni: null, files: [], opener: el.id || 'nt-open' }); exDlg(); $('#nt-title')?.focus(); },
-  'notice-edit': el => { const i = Number(el.dataset.i); Object.assign(EXD, { kind: 'notice', ni: i, files: structuredClone(ws(CUR.id).notices[i].files), opener: el.id }); exDlg(); $('#nt-title')?.focus(); },
+  'notice-open': el => { Object.assign(EXD, { kind: 'notice', ni: null, ti: null, files: [], opener: el.id || 'nt-open' }); exDlg(); $('#nt-title')?.focus(); },
+  'notice-edit': el => { const i = Number(el.dataset.i); Object.assign(EXD, { kind: 'notice', ni: i, ti: null, files: structuredClone(ws(CUR.id).notices[i].files), opener: el.id }); exDlg(); $('#nt-title')?.focus(); },
+  'notice-pin': el => { const i = Number(el.dataset.i); Object.assign(EXD, { kind: 'notice', ni: null, ti: i, files: structuredClone(ws(CUR.id).threads[i].files), opener: el.id }); exDlg(); $('#nt-title')?.focus(); },
+  'notice-unpin': el => { const st = ws(CUR.id), [n] = st.notices.splice(Number(el.dataset.i), 1); st.threads.unshift(n); VIEWS.ws(CUR); $('#nt-pin-0')?.focus({ preventScroll: true }); toast('已取消公告，變回一般的課程討論'); },
+  'notice-del': el => { const st = ws(CUR.id), i = Number(el.dataset.i); exConfirm({ title: `刪除公告「${esc(st.notices[i].t)}」？`, desc: '公告、附件和底下的回覆都會一起刪除，不能復原。', ok: '刪除', danger: true, opener: el.id, fn: () => { st.notices.splice(i, 1); VIEWS.ws(CUR); toast('公告已刪除'); $('#nt-open')?.focus({ preventScroll: true }); } }); },
   'notice-file-del': el => { EXD.files.splice(Number(el.dataset.i), 1); $('#nt-files').innerHTML = ntFiles(); $('#nt-file')?.focus(); },
-  'notice-add': () => { const st = ws(CUR.id), i = EXD.ni, old = i == null ? null : st.notices[i], bad = (msg, sel) => { toast(msg); $(sel)?.focus({ preventScroll: true }); };
+  'notice-add': () => { const st = ws(CUR.id), i = EXD.ni, ti = EXD.ti, old = ti != null ? st.threads[ti] : i == null ? null : st.notices[i], bad = (msg, sel) => { toast(msg); $(sel)?.focus({ preventScroll: true }); };
     const t = ($('#nt-title').value || '').trim(), from = $('#nt-from').value, to = $('#nt-to').value; if (!t) return bad('請填公告標題', '#nt-title'); if (from && to && to <= from) return bad('結束時間要晚於開始時間', '#nt-to');
     const n = { t, b: ($('#nt-body').value || '').trim(), status: $('#nt-status').value, from, to, at: old ? old.at : PROTO_NOW, files: EXD.files, roles: old && old.liveAt ? old.roles : [...document.querySelectorAll('[name=nt-role]:checked')].map(x => x.value), liveAt: old ? old.liveAt : '' };
     const s = ntState(n), who = n.roles.join('、'), first = s === 'live' && !n.liveAt; if (first) n.liveAt = PROTO_NOW;   // 上架的那一刻寄信，只寄一次
-    const msg = s === 'draft' ? '草稿已儲存，學員看不到' : s === 'soon' ? `已排定 ${ntWhen(from)} 上架${n.liveAt ? '' : who ? `，到時候寄信給：${who}` : '，不寄信'}` : s === 'ended' ? '公告已儲存；已經過了結束時間，學員看不到' : first ? `公告已上架${who ? `，已寄信給：${who}` : '，沒有寄信'}` : '公告已更新';
-    if (old) st.notices[i] = n; else st.notices.unshift(n); st.notices.sort((x, y) => ntKey(y).localeCompare(ntKey(x)));   // 照開始時間排（沒填用發布時間），新的在前
+    const msg = s === 'draft' ? '草稿已儲存，學員看不到' : s === 'soon' ? `已排定 ${ntWhen(from)} 上架${n.liveAt ? '' : who ? `，到時候寄信給：${who}` : '，不寄信'}` : s === 'ended' ? '公告已儲存；已經過了結束時間，學員看不到' : first ? `公告已上架${who ? `，已寄信給：${who}` : '，沒有寄信'}` : ti != null ? '已設為公告' : '公告已更新';
+    if (ti != null) { st.threads.splice(ti, 1); st.notices.unshift(n); } else if (old) st.notices[i] = n; else st.notices.unshift(n); st.notices.sort((x, y) => ntKey(y).localeCompare(ntKey(x)));   // 照開始時間排（沒填用發布時間），新的在前
     const o = old ? `nt-e-${st.notices.indexOf(n)}` : EXD.opener; EXD.kind = null; exDlg(); VIEWS.ws(CUR); document.getElementById(o)?.focus({ preventScroll: true }); toast(msg); },
   aud: el => { ws(CUR.id).audience = el.dataset.k; VIEWS.ws(CUR); },
   'rule-add': () => { const st = ws(CUR.id); st.rules.push({ dimension: 'department', value: '', includeChildren: false }); VIEWS.ws(CUR); const s = document.querySelectorAll('[data-rk=dimension]'); s[s.length - 1]?.focus({ preventScroll: true }); },
@@ -2111,7 +2119,9 @@ const NT_IMPORTANT = 'inline-flex items-center gap-1 px-2 py-0.5 text-xs font-me
 const ntKey = n => n.from || n.liveAt || n.at, ntWhen = v => `${ntDate(v.slice(0, 10))} ${v.slice(11, 16)}`;
 const ntState = n => n.status === 'draft' ? 'draft' : n.from && n.from > PROTO_NOW ? 'soon' : n.to && n.to <= PROTO_NOW ? 'ended' : 'live';
 const ntSize = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
-const ntOkLabel = (status, edit) => status === 'draft' ? '儲存草稿' : edit ? '儲存' : '發布';
+const ntOkLabel = (status, edit) => status === 'draft' ? '儲存草稿' : EXD.ti != null ? '設為公告' : edit ? '儲存' : '發布';
+ICONS['pin-off'] ||= '<path d="M12 17v5"/><path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89"/><path d="m2 2 20 20"/><path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11"/>';
+const NT_BTN_SM = C.btnO.replace('h-10 px-4 py-2', 'h-8 px-3') + ' shrink-0';   // 核心 Button variant=outline size=sm
 /* 附件的一格：核心 AttachmentPreviewList。del 有值＝編輯中，可以移除 */
 const ntChip = (f, del) => `<li class="relative flex items-center gap-2 rounded-lg border border-border bg-muted p-2${del === undefined ? '' : ' pr-9'}" style="max-width:16rem"><span class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-background">${ic('file-text', 'w-5 h-5 text-muted-foreground')}</span><span class="min-w-0"><span class="block truncate text-sm text-fg-2" title="${esc(f.name)}">${esc(f.name)}</span><span class="block text-xs text-muted-foreground">${ntSize(f.size)}</span></span>${del === undefined ? '' : `<button type="button" id="nt-fd-${del}" data-act="notice-file-del" data-i="${del}" aria-label="移除附件「${esc(f.name)}」" class="absolute right-1 top-1 inline-flex items-center justify-center rounded text-muted-foreground transition-colors h-7 w-7 [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px]">${ic('x', C.i4)}</button>`}</li>`;
 const ntFiles = () => EXD.files.length ? `<ul class="mt-2 flex flex-wrap gap-2" aria-label="已加入的附件">${EXD.files.map((f, i) => ntChip(f, i)).join('')}</ul>` : '';
@@ -2125,9 +2135,9 @@ function ntAddFiles(list) {   // 檢查照核心 validateAttachments：數量、
 document.addEventListener('change', e => { const t = e.target; if (EXD.kind !== 'notice') return;
   if (t.id === 'nt-file') { ntAddFiles([...t.files]); t.value = ''; }
   else if (t.id === 'nt-status') { const ok = $('#exd-ok'); if (ok) ok.textContent = ntOkLabel(t.value, EXD.ni != null); } });
-function exdNotice() { const n = EXD.ni == null ? null : ws(CUR.id).notices[EXD.ni], live = n && n.liveAt, v = x => esc(x || '');
+function exdNotice() { const n = EXD.ti != null ? ws(CUR.id).threads[EXD.ti] : EXD.ni == null ? null : ws(CUR.id).notices[EXD.ni], live = n && n.liveAt, v = x => esc(x || '');
   const f = (id, label, input, help, req) => `<div><label class="${C.fLabel}" for="${id}">${label}${req ? `<span class="${C.fReq}">*</span>` : ''}</label>${input}${help ? `<p class="${C.fHelp}">${help}</p>` : ''}</div>`;
-  return exDlgShell(n ? '編輯公告' : '發布公告', '公告上架後，能進這門課的人都看得到。草稿只有可以管理公告的人看得到。',
+  return exDlgShell(EXD.ti != null ? '設為公告' : n ? '編輯公告' : '發布公告', '公告上架後，能進這門課的人都看得到。草稿只有可以管理公告的人看得到。',
     `<div class="${C.grid}">
       ${f('nt-title', '標題', `<input id="nt-title" class="${C.fInput}" maxlength="140" placeholder="例：第二梯次上課地點異動" value="${v(n && n.t)}">`, '', 1)}
       ${f('nt-status', '狀態', `<select id="nt-status" class="${C.fInput}">${NT_STATUS.map(([k, t]) => `<option value="${k}"${(n ? n.status : 'normal') === k ? ' selected' : ''}>${t}</option>`).join('')}</select>`, '重要：清單上會標示「重要」。草稿：先存起來，學員看不到，也不會寄信。')}
