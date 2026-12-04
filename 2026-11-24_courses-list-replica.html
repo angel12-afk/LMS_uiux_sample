@@ -1213,7 +1213,7 @@ VIEWS.new = cur => {
       <button type="button" data-act="wz-builder" class="${C.btnO}">${ic('pen-line', C.i4)}編輯內容</button>${note('W3', '內容編輯器是全螢幕獨立頁面，放不進右欄；這一步是摘要加入口，離開編輯器回到精靈同一步')}</div>`,
     aud: () => wzBare(settingCard('aud', st)),
     comp: () => wzBare(settingCard('comp', st)),
-    cohorts: () => `<div class="space-y-4">${st.cohortOpen ? '' : `<div><button type="button" data-act="cohort-open" class="${C.btnO}">${ic('calendar-days', C.i4)}新增梯次</button></div>`}${wzBare(cohortsPanel(r, st))}</div>`,
+    cohorts: () => `<div class="space-y-4">${st.cohortOpen ? '' : `<div><button type="button" id="co-open" data-act="cohort-open" class="${C.btnO}">${ic('calendar-days', C.i4)}新增梯次</button></div>`}${wzBare(cohortsPanel(r, st))}</div>`,
     publish: () => `<ul class="divide-y divide-border">${steps.slice(0, -1).map(s => `<li class="flex flex-wrap items-center gap-3 py-3">${wzDot(s.done ? 'done' : 'todo')}
       <span class="min-w-0 flex-1"><span class="font-medium text-foreground">${s.title}</span><span class="${W.requiredBadge}">${s.required ? '必要' : '選填'}</span><br><span class="${C.muted}">${summary[s.id]}</span></span>
       <button type="button" data-go="${wzPath(r.id, s.id)}" class="${C.btnRow}">前往</button></li>`).join('')}</ul>${note('W4', '摘要的完成判斷與原「上架前檢查清單」相同；必要步驟沒完成時「上架」停用並說明缺什麼')}`,
@@ -1316,7 +1316,7 @@ function masterPanel(r, st) {
 function noticePanel(r, st) {
   const list = st.notices.length ? `<ul class="divide-y divide-border">${st.notices.map(([t, d, b]) => `<li class="py-3"><div class="flex items-center gap-2">${ic('pin', 'w-4 h-4 text-muted-foreground')}<span class="font-medium text-foreground">${esc(t)}</span><span class="${C.muted}">${d}</span></div><p class="${C.muted} mt-1">${esc(b)}</p></li>`).join('')}</ul>`
     : `<div class="${C.empty}"><div class="${C.emptyIcon}">${ic('megaphone')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">目前沒有公告</p><p class="${C.muted}">${canEdit() ? '按上方工具列的「發布公告」通知所有學員。' : '講師發布公告後會顯示在這裡。'}</p></div></div>`;
-  const form = st.editing === 'notice' ? `<div class="rounded-xl border border-border p-4 space-y-3 bg-background"><h3 class="font-semibold text-foreground">發布公告</h3><div><label class="${C.fLabel}">標題</label><input id="nt-title" class="${C.fInput}" placeholder="例：第二梯次上課地點異動"></div><div><label class="${C.fLabel}">內容</label><textarea id="nt-body" rows="3" class="${C.fTextarea}"></textarea></div><div class="flex items-center justify-end gap-3"><button type="button" data-act="edit-cancel" class="${C.btnS}">取消</button><button type="button" data-act="notice-add" class="${C.btnP}">發布</button></div></div>` : '';
+  const form = '';   // 發布公告改成視窗（exdNotice），不再展開在清單上方
   return `<section class="${C.card} p-4 sm:p-6 space-y-4"><div class="flex items-center gap-2"><h2 class="${C.h2}">公告</h2>${note('§5.5', '公告＝課程討論的置頂主題（CourseAnnouncementsTab），與課程介紹是不同內容；發布需 training.discussion.moderate')}</div>${form}${list}</section>`;
 }
 /* 對象規則（AudienceRuleEditor.tsx）：維度＋對象＋包含下層部門＋移除；選「全公司」時不顯示（§2 type B 的例子） */
@@ -1446,9 +1446,7 @@ function cohortsPanel(r, st) {
     ${mgr ? `<p class="${C.muted}">點梯次名稱展開，可以看到該梯次的學員與每個人的進度。</p>` : ''}
     ${groups.length ? subTable(heads, body)
       : `<div class="${C.empty}"><div class="${C.emptyIcon}">${ic('calendar-days')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">尚未開設梯次</p><p class="${C.muted}">${mgr ? '需要排定期程、名額或講師時再新增；學員仍可自助報名。' : '這門課目前沒有排定的梯次。'}</p></div></div>`}
-    ${st.cohortOpen && mgr ? `<div class="rounded-xl border border-border p-4 sm:p-6 space-y-4 bg-background"><h3 class="font-semibold text-foreground">新增梯次</h3><p class="${C.muted}">課程：${esc(r.courseName)}（已鎖定）</p>
-      <div class="${cx(C.grid, C.g22)}"><div><label class="${C.fLabel}">梯次名稱<span class="${C.fReq}">*</span></label><input id="co-name" class="${C.fInput}" placeholder="例：2027 第 1 季"></div><div><label class="${C.fLabel}">梯次代碼</label><input class="${C.fInput}" placeholder="留空自動產生"></div><div><label class="${C.fLabel}">開始日期</label><input type="date" class="${C.fInput}"></div><div><label class="${C.fLabel}">結束日期</label><input type="date" class="${C.fInput}"></div><div><label class="${C.fLabel}">名額上限</label><input type="number" class="${C.fInput}" placeholder="例：30"></div><div><label class="${C.fLabel}">授課方式</label><input class="${C.fInput}" value="實體"></div></div>
-      <div class="flex items-center justify-end gap-3"><button type="button" data-act="cohort-close" class="${C.btnS}">取消</button><button type="button" data-act="cohort-add" class="${C.btnP}">建立梯次</button></div></div>` : ''}
+    ${''/* 新增梯次改成視窗（exdCohort），不再展開在表格下方 */}
   </section>${!mgr && r.id === 'C-2026-0004' ? attMine(r) : ''}`;
 }
 
@@ -1551,6 +1549,10 @@ function exdSample() {
   return exDlgShell('試抽一份看看', hasDraw ? '這是其中一位學員可能拿到的題目。按「再抽一次」看另一份。' : d.shQ === 'random' ? '每位學員的題目相同，只有順序不同。按「再抽一次」看另一種順序。' : '這份試卷沒有隨機抽題，每位學員拿到的就是這些題目。', body,
     `${again ? `<button type="button" id="exd-again" data-act="exd-sample-again" class="${C.btnO}">${ic('refresh-cw', C.i4)}再抽一次</button>` : ''}<button type="button" id="exd-ok" data-act="exd-close" class="${C.btnP}">關閉</button>`);
 }
+/* 區塊內的分頁：核心 Tabs（packages/ui/src/components/tabs.tsx 的 TabsList／TabsTrigger），class 照抄 */
+const CORE_TABS_LIST = 'inline-flex h-10 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground';
+const CORE_TABS_TRIGGER = 'inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm min-h-[var(--target-size-min,24px)] [@media(pointer:coarse)]:min-h-[var(--touch-target-min,44px)]';
+const coreInTabs = (items, cur, act, label, idp) => `<div role="tablist" aria-label="${esc(label)}" class="${CORE_TABS_LIST}">${items.map(([k, t]) => `<button type="button" role="tab" id="${idp}-${k}" aria-selected="${k === cur}" data-state="${k === cur ? 'active' : 'inactive'}" data-act="${act}" data-k="${k}" class="${CORE_TABS_TRIGGER}">${esc(t)}</button>`).join('')}</div>`;
 function examEditor(r, st) {
   const d = st.examEdit, online = d.method === '線上測驗', q = d.qz, noUnit = d.timing === 'in' && !st.units.length;
   const f = (id, label, inner, help = '', req = false) => `<div><label class="${C.fLabel}" for="${id}">${label}${req ? `<span class="${C.fReq}">*</span>` : ''}</label>${inner}${help ? `<p class="${C.fHelp}">${help}</p>` : ''}</div>`;
@@ -1572,8 +1574,8 @@ function examEditor(r, st) {
       ${EXAM_METHODS.map((m, i) => `<label class="flex items-start gap-3 rounded-lg border p-3 ${d.isNew ? 'cursor-pointer' : ''} ${d.method === m ? 'border-primary bg-muted' : 'border-border'}"><input type="radio" id="ex-method-${i}" name="ex-method" data-ex="method" value="${m}" ${d.method === m ? 'checked' : ''} ${d.isNew || d.method === m ? '' : 'disabled'} class="mt-0.5 accent-primary"><span><span class="block text-sm font-medium text-foreground">${m}</span><span class="block text-xs text-muted-foreground">${METHOD_HINT[m]}</span></span></label>`).join('')}
       ${d.isNew ? '' : `<p class="${C.fHelp}">建立後不能改考核方式。要換方式請另外新增一項。</p>`}</div>`;
   const used = online && d.quiz !== NEW_QUIZ ? (quizOf(d.quiz) || {}).used || 0 : 0, hasDraw = online && q.parts.some(p => p.mode === 'draw');
-  const onlineBox = online ? `<section class="${C.card} p-4 sm:p-6 space-y-4">
-      <div class="flex flex-wrap items-center gap-2"><h3 class="font-semibold text-foreground">試卷與題目</h3>${note('考核-5', '試卷由一個或多個大題組成，每個大題各選出題方式：手動選題、隨機抽題、整個分類（參考 smarter-app-quiz 的抽題規則）。匯入題目在程式裡用核心的批次匯入精靈（BulkImportWizard）')}</div>
+  const onlineBox = online ? `<div class="space-y-4">
+      <div class="flex flex-wrap items-center gap-2"><h3 class="sr-only">試卷與題目</h3>${note('考核-5', '試卷由一個或多個大題組成，每個大題各選出題方式：手動選題、隨機抽題、整個分類（參考 smarter-app-quiz 的抽題規則）。匯入題目在程式裡用核心的批次匯入精靈（BulkImportWizard）')}</div>
       <div class="${cx(C.grid, C.g22)}">${f('ex-quiz', '試卷', exSel('ex-quiz', 'data-ex="quiz"', [...QUIZ_BANK.map(x => [x.t, x.t]), [NEW_QUIZ, '＋ 新建試卷']], d.quiz), '試卷只放題目，可以給多門課共用。基本設定與作答規則只屬於這門課。')}
         ${d.quiz === NEW_QUIZ ? f('ex-qtitle', '試卷標題', `<input id="ex-qtitle" data-qz="t" class="${C.fInput}" value="${esc(q.t)}" placeholder="留空＝和考核名稱相同">`) : ''}</div>
       ${used ? `<div role="note" class="flex flex-wrap items-start gap-2 rounded-lg bg-warning-light p-3 text-sm text-warning-on-surface">${ic('alert-triangle', C.i4 + ' shrink-0 mt-0.5')}<span class="flex-1" style="min-width:12rem">這份試卷也用在其他 ${used} 門課。在這裡改題目，那些課會一起變；基本設定與作答規則不受影響。</span><button type="button" data-act="exam-qz-fork" class="${C.btnO}">${ic('copy', C.i4)}複製成新試卷再改</button></div>` : ''}
@@ -1581,7 +1583,7 @@ function examEditor(r, st) {
       <div class="space-y-3">${q.parts.map(p => partCard(d, p)).join('')}</div>
       <button type="button" data-act="exam-part-add" class="${C.btnO}">${ic('plus', C.i4)}新增大題</button>
       <div class="flex flex-wrap items-center gap-3 rounded-lg bg-muted p-3"><p id="ex-sum" class="flex-1 text-sm text-foreground" style="min-width:12rem" aria-live="polite">${quizSum(d)}</p><button type="button" id="ex-sample" data-act="exam-sample-open" class="${C.btnO}">${ic('eye', C.i4)}試抽一份看看</button></div>
-      </section>`
+      </div>`
     : `<section class="${C.card} p-4 sm:p-6 space-y-4"><h3 class="font-semibold text-foreground">${esc(d.method)}的考核說明</h3>
       ${f('ex-desc', '給學員與考核人員的說明', `<textarea id="ex-desc" data-ex="desc" rows="4" class="${C.fTextarea}" placeholder="例：依檢核表逐項操作，全部通過才算及格">${esc(d.desc || '')}</textarea>`)}
       <p class="${C.muted}" style="white-space:normal">這種方式不出題。考核人員在考核清單展開這一項，按「記錄結果」登記每位學員的分數與是否通過${d.method === '觀察檢核' ? '，並逐項填寫檢核項目' : ''}。</p></section>`;
@@ -1591,8 +1593,8 @@ function examEditor(r, st) {
   const chk = (k, label) => `<label class="${C.fCheckLabel}"><input type="checkbox" id="ex-${k}" data-ex="${k}" ${d[k] ? 'checked' : ''} class="${C.fCheck}"><span class="${C.fCheckText}">${label}</span></label>`;
   const step = (n, title, desc, body) => `<div class="rounded-lg border border-border p-4 space-y-3"><div><p class="text-sm font-semibold text-foreground">${n}. ${title}</p><p class="text-xs text-muted-foreground">${desc}</p></div>${body}</div>`;
   const info = t => `<p class="flex items-start gap-2 text-sm text-muted-foreground">${ic('check', C.i4 + ' shrink-0 mt-0.5')}<span>${t}</span></p>`;
-  const rulesBox = online ? `<section class="${C.card} p-4 sm:p-6 space-y-4">
-      <div class="flex flex-wrap items-center gap-2"><h3 class="font-semibold text-foreground">作答規則</h3>${note('考核-7', '原「抽題與作答」重做：照學員的作答過程分成四步，每個選項附一句說明，最下面用白話列出學員會遇到的情況。這些規則存在這門課的考核項目上，不存在試卷上')}</div>
+  const rulesBox = online ? `<div class="space-y-4">
+      <div class="flex flex-wrap items-center gap-2"><h3 class="sr-only">作答規則</h3>${note('考核-7', '原「抽題與作答」重做：照學員的作答過程分成四步，每個選項附一句說明，最下面用白話列出學員會遇到的情況。這些規則存在這門課的考核項目上，不存在試卷上')}</div>
       <p class="${C.muted}">這些規則只屬於這門課的這項考核。同一份試卷給別的課用，可以設不一樣的規則。</p>
       ${step(1, '每位學員考哪些題目', '大題用「隨機抽題」時才需要決定。', hasDraw
         ? pick('paper', '每位學員的題目', ['each', '每人各抽一份', '每位學員開始作答時各自抽題，題目不一樣，比較難互相參考。'], ['same', '所有學員同一份', '儲存時就抽定一份，大家考一樣的題目，成績可以直接比較。'])
@@ -1605,7 +1607,9 @@ function examEditor(r, st) {
       ${step(4, '交卷後學員看得到什麼', '分數與是否通過一定會顯示，其他可以選。', `<div class="flex flex-wrap gap-4"><label class="${C.fCheckLabel}"><input type="checkbox" checked disabled class="${C.fCheck}"><span class="${C.fCheckText}">分數與是否通過</span></label>${chk('showMine', '每一題自己答對或答錯')}${chk('showAns', '正確答案')}${chk('showExp', '解析')}</div>`
         + (d.showMine || d.showAns || d.showExp ? pick('showWhen', '什麼時候看得到', ['now', '交卷後馬上顯示', '學員可以立刻檢討。還能再考時，可能把答案背起來。'], ['done', '通過或次數用完後才顯示', '還能再考的時候先不給答案。'], ['closed', '結束時間過後才顯示', d.to ? '所有人都考完才公布，避免答案外流。' : '要先在基本設定填結束時間。']) : ''))}
       <div class="rounded-lg bg-muted p-3 space-y-1"><p class="text-sm font-medium text-foreground">照這樣設定，學員會遇到的情況</p><ul id="ex-rule-sum" class="text-sm text-foreground space-y-1" style="list-style:disc;padding-inline-start:1.25rem" aria-live="polite">${ruleSum(d)}</ul></div>
-    </section>` : '';
+    </div>` : '';
+  const rtab = d.rtab === 'rule' ? 'rule' : 'paper';
+  const tabbed = online ? `<section class="${C.card} ${CORE.cardPad} space-y-4"><div class="flex flex-wrap items-center gap-2">${coreInTabs([['paper', '試卷與題目'], ['rule', '作答規則']], rtab, 'exam-rtab', '考核內容', 'ex-rtab')}${note('考核-10', '「試卷與題目」和「作答規則」併成同一個區塊，用分頁切換（核心 Tabs），畫面不會拉得太長。儲存時如果另一個分頁有欄位沒填好，會自動切過去')}</div><div id="ex-pane" role="tabpanel" aria-labelledby="ex-rtab-${rtab}">${rtab === 'paper' ? onlineBox : rulesBox}</div></section>` : onlineBox;
   const exemptBox = `<section class="${C.card} ${CORE.cardPad} space-y-4"><div class="flex flex-wrap items-center gap-2"><h3 class="font-semibold text-foreground">以考代訓</h3>${note('考核-8', '以考代訓移到左側考核方式的下方（2026-12-03 使用者要求）。只有線上測驗可以設定')}</div>
       ${online ? `<label class="${C.fCheckLabel}" style="align-items:flex-start"><input type="checkbox" id="ex-exempt" data-ex="exempt" ${d.exempt ? 'checked' : ''} class="${C.fCheck}" style="margin-top:0.125rem"><span class="${C.fCheckText}">通過這項考核就視為完課，不必修課</span></label>
       ${d.exempt ? `<div class="space-y-3">${f('ex-xatt', '可挑戰次數', `<input id="ex-xatt" type="number" min="1" data-ex="xAtt" class="${C.fInput}" value="${d.xAtt}">`)}${f('ex-hours', '時數認定', exSel('ex-hours', 'data-ex="hours"', HOURS_POLICY, d.hours))}${f('ex-xnote', '給學員的說明', `<input id="ex-xnote" data-ex="xNote" class="${C.fInput}" value="${esc(d.xNote || '')}" placeholder="例：已有操作證照者可直接挑戰">`)}</div><p class="${C.fHelp}">一門課只能指定一項考核作為以考代訓；儲存後會取消其他項目的勾選。</p>` : ''}` : `<p class="${C.muted}" style="white-space:normal">只有「線上測驗」可以設為以考代訓。</p>`}</section>`;
@@ -1613,19 +1617,19 @@ function examEditor(r, st) {
     <div><button type="button" data-act="exam-edit-close" class="${C.fhBack.replace('mb-4', '')}">${ic('arrow-left', C.i4)}返回考核清單</button></div>
     <div class="flex flex-wrap items-center gap-2"><h2 class="${C.h2}">${d.isNew ? '新增考核' : `編輯考核：${esc(d.name0)}`}</h2>${note('考核-1', '新增與編輯考核改成一個編輯畫面（原本是清單上方的小表單與展開列）：上方基本設定、左側考核方式、右側是該方式的內容')}</div>
     ${basic}
-    <div style="display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-start"><div class="${CORE.stack}" style="flex:1 1 16rem;min-width:0">${rail}${exemptBox}</div><div class="${CORE.stack}" style="flex:4 1 30rem;min-width:0">${onlineBox}${rulesBox}</div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-start"><div class="${CORE.stack}" style="flex:1 1 16rem;min-width:0">${rail}${exemptBox}</div><div class="${CORE.stack}" style="flex:4 1 30rem;min-width:0">${tabbed}</div></div>
     <div class="flex flex-wrap items-center justify-between gap-3">${d.isNew ? '<span></span>' : `<button type="button" data-act="exam-del" data-k="${d.id}" class="${C.btnG} text-muted-foreground hover:text-destructive">${ic('trash-2', C.i4)}移除這項考核</button>`}<div class="flex items-center gap-3"><button type="button" data-act="exam-edit-close" class="${C.btnS}">取消</button><button type="button" id="ex-save" data-act="exam-save" class="${C.btnP}"${noUnit ? ' disabled' : ''}>${d.isNew ? '建立考核' : '儲存考核'}</button></div></div>
   </div>`;
 }
 /* 對話框（題庫選題、匯入題目、新增題目）：比照核心 Dialog，掛在 body 底下，畫面重畫時不會被清掉 */
 const EXD = { kind: null };
-const exDlgShell = (title, desc, body, foot) => `<div class="fixed inset-0 z-50 bg-black/80" data-act="exd-close"></div>
-  <div role="dialog" aria-modal="true" aria-labelledby="exd-title" class="fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-w-2xl sm:w-full translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg rounded-lg max-h-[85vh] overflow-y-auto">
+const exDlgShell = (title, desc, body, foot, size = 'max-w-2xl') => `<div class="fixed inset-0 z-50 bg-black/80" data-act="exd-close"></div>
+  <div role="dialog" aria-modal="true" aria-labelledby="exd-title" class="fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] ${size} sm:w-full translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg rounded-lg max-h-[85vh] overflow-y-auto">
     <div class="flex items-start justify-between gap-4"><div class="space-y-1.5"><h2 id="exd-title" class="text-lg font-semibold leading-none tracking-tight">${title}</h2><p class="text-sm text-muted-foreground">${desc}</p></div><button type="button" data-act="exd-close" aria-label="關閉" class="${C.btnG} w-10 h-10 px-0">${ic('x', C.i4)}</button></div>
-    ${body}<div class="flex flex-wrap items-center justify-end gap-3">${foot}</div></div>`;
+    ${body}<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end bg-background border-t border-border" style="position:sticky;bottom:-1.5rem;margin:0 -1.5rem -1.5rem;padding:1rem 1.5rem 1.5rem;z-index:1">${foot}</div></div>`;   // 按鈕列：核心 DialogFooter；內容太長時固定在視窗底部（核心沒有定義，自己寫）
 function exDlg() { let n = $('#ex-dlg'); if (!EXD.kind) { if (n) n.remove(); return; }
   if (!n) { n = document.createElement('div'); n.id = 'ex-dlg'; document.body.appendChild(n); }
-  n.innerHTML = { pick: exdPick, imp: exdImport, newq: exdNewQ, sample: exdSample, confirm: exdConfirm, cats: exdCats, attedit: exdAttEdit, attqr: exdAttQr, attrule: exdAttRule }[EXD.kind](); }
+  n.innerHTML = { pick: exdPick, imp: exdImport, newq: exdNewQ, sample: exdSample, confirm: exdConfirm, cats: exdCats, attedit: exdAttEdit, attqr: exdAttQr, attrule: exdAttRule, cohort: exdCohort, notice: exdNotice }[EXD.kind](); }
 const exdTo = () => { const d = CUR.name === 'ws' ? exD() : null; return `<select id="exd-to" data-exd="to" class="${C.fInput}"><option value="">只放進題庫</option>${(d && d.qz ? d.qz.parts : []).filter(p => p.mode === 'pick').map(p => `<option value="${p.id}"${EXD.to === p.id ? ' selected' : ''}>放進題庫，並加進「${esc(p.name)}」</option>`).join('')}</select>`; };
 function exdPickList() {
   const d = exD(), p = exPart(EXD.part), taken = new Set(d.qz.parts.filter(x => x !== p && x.mode === 'pick').flatMap(x => x.q)), kw = EXD.q.trim();
@@ -1699,7 +1703,8 @@ Object.assign(ACT, {
   'exam-q-del': el => { const p = exPart(el.dataset.k); p.q = p.q.filter(i => i !== Number(el.dataset.i)); VIEWS.ws(CUR); $(`#pf-pick-${p.id}`)?.focus({ preventScroll: true }); },
   'exam-copy': el => { const st = wsx(CUR.id), e = st.exams.find(x => x.id === el.dataset.k); if (!e) return; st.exams.push({ ...e, id: 'e' + Date.now(), name: e.name + '（複本）', exempt: false }); VIEWS.ws(CUR); toast(e.method === '線上測驗' ? '已複製考核；兩項共用同一份試卷' : '已複製考核'); },
   'exam-del': el => { const st = wsx(CUR.id); st.exams = st.exams.filter(e => e.id !== el.dataset.k); st.examOpen = null; st.examEdit = null; VIEWS.ws(CUR); toast('考核已移除'); },
-  'exam-save': () => { const st = wsx(CUR.id), d = st.examEdit, online = d.method === '線上測驗', bad = (msg, sel) => { toast(msg); $(sel)?.focus({ preventScroll: true }); };
+  'exam-rtab': el => { exD().rtab = el.dataset.k; VIEWS.ws(CUR); },
+  'exam-save': () => { const st = wsx(CUR.id), d = st.examEdit, online = d.method === '線上測驗', bad = (msg, sel) => { toast(msg); if (online && !$(sel)) { d.rtab = d.rtab === 'rule' ? 'paper' : 'rule'; VIEWS.ws(CUR); } const n = $(sel); if (n) { n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); } };
     d.name = (d.name || '').trim(); if (!d.name) return bad('請填考核名稱', '#ex-name');
     if (d.timing === 'in' && !st.units.some(u => u.id === d.unit)) return bad('請選擇要放進哪個單元', '#ex-unit');
     if (d.from && d.to && d.to <= d.from) return bad('結束時間要晚於開始時間', '#ex-to');
@@ -2007,10 +2012,10 @@ function primaryAction(r, sub, st) {
   return ({
     intro: () => P('編輯課程介紹', 'pen-line', 'data-act="edit" data-k="intro"'),
     master: () => P('編輯課程主檔', 'pen-line', 'data-act="edit" data-k="master"'),
-    notice: () => P('發布公告', 'plus', 'data-act="edit" data-k="notice"'),
+    notice: () => P('發布公告', 'plus', 'id="nt-open" data-act="notice-open"'),
     content: () => P('編輯內容', 'pen-line', `data-go="${builderPath(r.id)}"`),
     material: () => P('上傳教材', 'upload', 'data-act="save" data-t="教材上傳（示意）"'),
-    cohorts: () => P('新增梯次', 'plus', 'data-act="cohort-open"'),
+    cohorts: () => P('新增梯次', 'plus', 'id="co-open" data-act="cohort-open"'),
     exam: () => st.examEdit ? '' : P('新增考核', 'plus', 'data-act="exam-add-open"'),
   }[sub] || (() => ''))();
 }
@@ -2046,18 +2051,21 @@ VIEWS.ws = cur => {
 Object.assign(ACT, {
   wtab: el => { const st = ws(CUR.id); st.tab = el.dataset.k; st.editing = null; VIEWS.ws(CUR); },
   wsub: el => { const st = ws(CUR.id); st.sub[st.tab] = el.dataset.k; st.editing = null; VIEWS.ws(CUR); },
-  jump: el => { const st = ws(CUR.id); st.tab = el.dataset.t; st.sub[el.dataset.t] = el.dataset.s; st.editing = null; if (el.dataset.open) st.cohortOpen = true; KEEP_SCROLL = false; VIEWS.ws(CUR); KEEP_SCROLL = true; document.querySelector('[data-act=wsub][aria-selected=true]')?.focus({ preventScroll: true }); },
+  jump: el => { const st = ws(CUR.id); st.tab = el.dataset.t; st.sub[el.dataset.t] = el.dataset.s; st.editing = null; KEEP_SCROLL = false; VIEWS.ws(CUR); KEEP_SCROLL = true; if (el.dataset.open) setTimeout(() => ACT['cohort-open']($('#co-open') || {}), 0); document.querySelector('[data-act=wsub][aria-selected=true]')?.focus({ preventScroll: true }); },
   edit: el => { ws(CUR.id).editing = el.dataset.k; VIEWS.ws(CUR); setTimeout(() => { const f = $('#view section input, #view section textarea'); f && f.focus({ preventScroll: true }); }, 0); },
   'edit-cancel': () => { ws(CUR.id).editing = null; VIEWS.ws(CUR); },
-  'notice-add': () => { const st = ws(CUR.id), t = ($('#nt-title').value || '').trim(); if (!t) { toast('請填公告標題'); $('#nt-title').focus({ preventScroll: true }); return; } st.notices.unshift([t, '剛剛', ($('#nt-body').value || '').trim()]); st.editing = null; VIEWS.ws(CUR); toast('公告已發布'); },
+  'notice-open': el => { Object.assign(EXD, { kind: 'notice', opener: el.id || 'nt-open' }); exDlg(); $('#nt-title')?.focus(); },
+  'notice-add': () => { const st = ws(CUR.id), t = ($('#nt-title').value || '').trim(); if (!t) { toast('請填公告標題'); $('#nt-title').focus({ preventScroll: true }); return; } st.notices.unshift([t, '剛剛', ($('#nt-body').value || '').trim()]); const o = EXD.opener; EXD.kind = null; exDlg(); VIEWS.ws(CUR); document.getElementById(o)?.focus({ preventScroll: true }); toast('公告已發布'); },
   aud: el => { ws(CUR.id).audience = el.dataset.k; VIEWS.ws(CUR); },
   'rule-add': () => { const st = ws(CUR.id); st.rules.push({ dimension: 'department', value: '', includeChildren: false }); VIEWS.ws(CUR); const s = document.querySelectorAll('[data-rk=dimension]'); s[s.length - 1]?.focus({ preventScroll: true }); },
   'rule-del': el => { ws(CUR.id).rules.splice(+el.dataset.i, 1); VIEWS.ws(CUR); document.querySelector('[data-act=rule-add]')?.focus({ preventScroll: true }); },
   save: el => { const st = CUR.id && ws(CUR.id); if (st) { st.editing = null; VIEWS[CUR.name](CUR); } toast(`${el.dataset.t}已儲存`); },
   'add-comp': () => { ws(CUR.id).comps.push(['新職能項目', 'L1 入門', '否']); VIEWS.ws(CUR); },
-  'cohort-open': () => { const st = ws(CUR.id); st.tab = 'people'; st.sub.people = 'cohorts'; st.cohortOpen = true; VIEWS.ws(CUR); setTimeout(() => $('#co-name') && $('#co-name').focus({ preventScroll: true }), 0); },
+  'cohort-open': el => { Object.assign(EXD, { kind: 'cohort', opener: (el && el.id) || 'co-open' }); exDlg(); $('#co-name')?.focus(); },
   'cohort-close': () => { ws(CUR.id).cohortOpen = false; VIEWS.ws(CUR); },
-  'cohort-add': () => { const st = ws(CUR.id), n = ($('#co-name').value || '').trim(); if (!n) { toast('請填梯次名稱'); return; } st.cohorts.push([n, '實體', '未排定', '0 / 30']); st.cohortOpen = false; VIEWS.ws(CUR); toast('梯次已建立'); },
+  'cohort-add': () => { const st = ws(CUR.id), n = ($('#co-name').value || '').trim(); if (!n) { toast('請填梯次名稱'); $('#co-name').focus({ preventScroll: true }); return; }
+    const a = $('#co-from').value, b = $('#co-to').value; if (a && b && b < a) { toast('結束日期要晚於開始日期'); $('#co-to').focus({ preventScroll: true }); return; }
+    st.cohorts.push([n, ($('#co-mode').value || '').trim() || '實體', a ? `${a}${b ? ' ～ ' + b : ' 起'}` : '未排定', `0 / ${Math.max(1, Number($('#co-cap').value) || 30)}`]); const o = EXD.opener; EXD.kind = null; exDlg(); VIEWS[CUR.name](CUR); document.getElementById(o)?.focus({ preventScroll: true }); toast('梯次已建立'); },
   publish: el => { const r = course(el.dataset.id); r.isPublished = r.isPublished ? 0 : 1; toast(r.isPublished ? '課程已上架' : '課程已下架'); VIEWS[CUR.name](CUR); },
   'learn-start': el => toast(`進入「${course(el.dataset.id).courseName}」的學習畫面：不在本原型範圍`),
 });
@@ -2065,6 +2073,14 @@ document.addEventListener('change', e => { const d = e.target.dataset; if (!d ||
   if (d.rk === 'dimension') Object.assign(r, { dimension: e.target.value, value: '', includeChildren: false }); else r[d.rk] = d.rk === 'includeChildren' ? e.target.checked : e.target.value;
   VIEWS.ws(CUR); document.querySelector(`[data-rule="${d.rule}"][data-rk="${d.rk}"]`)?.focus({ preventScroll: true }); });
 ['rule-add', 'rule-del'].forEach(a => NO_RENDER.add(a));
+/* 新增梯次、發布公告：核心 Dialog（正式程式的新增梯次是 CohortFormDialog，寬度 sm:max-w-lg）。按鈕在工具列，視窗開在畫面中央，表格再長位置都一樣 */
+function exdCohort() { const name = (ROWS.find(r => r.id === CUR.id) || {}).courseName || '', f = (id, label, input, req) => `<div><label class="${C.fLabel}" for="${id}">${label}${req ? `<span class="${C.fReq}">*</span>` : ''}</label>${input}</div>`;
+  return exDlgShell('新增梯次', `課程：${esc(name)}（已鎖定）`,
+    `<div class="${cx(C.grid, C.g22)}">${f('co-name', '梯次名稱', `<input id="co-name" class="${C.fInput}" placeholder="例：2027 第 1 季">`, 1)}${f('co-code', '梯次代碼', `<input id="co-code" class="${C.fInput}" placeholder="留空自動產生">`)}${f('co-from', '開始日期', `<input id="co-from" type="date" class="${C.fInput}">`)}${f('co-to', '結束日期', `<input id="co-to" type="date" class="${C.fInput}">`)}${f('co-cap', '名額上限', `<input id="co-cap" type="number" min="1" class="${C.fInput}" placeholder="例：30">`)}${f('co-mode', '授課方式', `<input id="co-mode" class="${C.fInput}" value="實體">`)}</div>`,
+    `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="cohort-add" class="${C.btnP}">建立梯次</button>`, 'max-w-lg'); }
+function exdNotice() { return exDlgShell('發布公告', '發布後所有學員都看得到，並會收到通知。',
+    `<div class="${C.grid}"><div><label class="${C.fLabel}" for="nt-title">標題<span class="${C.fReq}">*</span></label><input id="nt-title" class="${C.fInput}" placeholder="例：第二梯次上課地點異動"></div><div><label class="${C.fLabel}" for="nt-body">內容</label><textarea id="nt-body" rows="4" class="${C.fTextarea}"></textarea></div></div>`,
+    `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="notice-add" class="${C.btnP}">發布</button>`, 'max-w-lg'); }
 ['wtab', 'wsub', 'jump', 'edit', 'edit-cancel', 'notice-add', 'aud', 'save', 'add-comp', 'cohort-open', 'cohort-close', 'cohort-add', 'publish', 'learn-start'].forEach(a => NO_RENDER.add(a));
 
 /* ══ 4. 內容編輯器（方案 A＋U1–U7）══ */
