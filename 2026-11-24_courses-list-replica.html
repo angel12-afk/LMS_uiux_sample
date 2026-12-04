@@ -945,6 +945,33 @@ Object.assign(C, {
 /*END*/
 const segOn = 'bg-primary text-primary-foreground shadow-sm';   // 核心 SegmentedControl 選中態；白字改用 primary-foreground token
 const segOff = 'text-muted-foreground hover:text-foreground';
+/* ── 核心 token（逐字抄自 smarter-platform-frontend/packages，commit d544bb0c2；2026-12-04 稽核）。
+   規則：畫面一律套核心 token；核心沒有定義的才自己寫，並在審查紀錄列出 ── */
+const CORE = {
+  insetX: 'px-4 sm:px-6',                                                         // templates/src/shared/layoutSpacing.ts SURFACE_INSET_X
+  stack: 'space-y-6',                                                             // shared/designTokens.ts LAYOUT_CLASSES.sectionStack（區塊間距 24px）
+  cardPad: 'p-4 sm:p-6',                                                          // shared/designTokens.ts CARD_CLASSES.content
+  tabBar: 'bg-muted/40 border-t border-b border-border',                          // detail/TabNavigation.tsx:20 NAV_CONTAINER_UNDERLINE
+  tabList: 'flex gap-1 overflow-x-auto scrollbar-hide -mb-px',                    // detail/TabNavigation.tsx:22 TAB_LIST_UNDERLINE
+  tab: 'flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap border-b-2 transition-colors min-h-[44px] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',   // detail/TabNavigation.tsx:153-156
+  tabOn: 'text-primary border-primary',
+  tabOff: 'text-muted-foreground border-transparent hover:border-muted-foreground/40',
+  subWrap: 'px-4 sm:px-6 py-3',                                                   // detail/TabNavigation.tsx:62（minimal 變體）
+  subList: 'flex items-center gap-1 overflow-x-auto scrollbar-hide bg-muted/60 rounded-lg p-1',   // detail/TabNavigation.tsx:71
+  sub: 'flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border transition-colors whitespace-nowrap [@media(pointer:coarse)]:min-h-[44px]',   // detail/TabNavigation.tsx:88-91
+  subOn: 'border-transparent text-[var(--module-primary,var(--smarter-color-info))] shadow-sm',
+  subOff: 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted',
+  subOnBg: 'background-color:color-mix(in srgb, var(--module-primary, var(--smarter-color-info)) 15%, oklch(var(--card)))',   // detail/TabNavigation.tsx:101
+  act: 'inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg shadow-sm active:scale-95 transition-all min-h-[var(--smarter-space-9)] [@media(pointer:coarse)]:min-h-[var(--touch-target-min,44px)]',   // detail/DetailActionButton.tsx:47-49 ACTION_BUTTON_BASE_CLASSES
+  actSolidStyle: 'background-color:var(--module-primary);color:var(--module-foreground, #fff)',   // DetailActionButton tone=module variant=solid
+  // DetailActionButton variant=outline ＝ cn(ACTION_BUTTON_BASE_CLASSES, FORM_BUTTON_CLASSES.secondary)；這裡寫的是合併後的結果
+  actOutline: 'inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-foreground bg-background border border-input rounded-lg hover:bg-muted transition-colors disabled:opacity-50 shadow-sm active:scale-95 min-h-[var(--smarter-space-9)] [@media(pointer:coarse)]:min-h-[var(--touch-target-min,44px)]',
+};
+/* 核心 TabNavigation：underline 變體（頁面第一層分頁）與 minimal 變體（第二層）。核心沒有「兩層分頁」元件，這裡是兩個 TabNavigation 疊起來 */
+const coreTabs = (items, cur, act, label) => `<div class="${CORE.tabBar}"><div class="relative ${CORE.insetX}"><nav role="tablist" aria-label="${esc(label)}" class="${CORE.tabList}">${items.map(([k, t, icon]) => { const on = k === cur;
+  return `<button type="button" role="tab" aria-selected="${on}" data-act="${act}" data-k="${k}" class="${CORE.tab} ${on ? CORE.tabOn : CORE.tabOff} cursor-pointer">${icon ? `<span aria-hidden="true">${ic(icon, 'w-4 h-4 flex-shrink-0')}</span>` : ''}<span class="text-xs sm:text-sm whitespace-nowrap">${esc(t)}</span></button>`; }).join('')}</nav></div></div>`;
+const coreSubTabs = (items, cur, act, label) => `<div class="${CORE.subWrap}"><div role="tablist" aria-label="${esc(label)}" class="${CORE.subList}">${items.map(([k, t]) => { const on = k === cur;
+  return `<button type="button" role="tab" aria-selected="${on}" data-act="${act}" data-k="${k}" class="${CORE.sub} ${on ? CORE.subOn : CORE.subOff}"${on ? ` style="${CORE.subOnBg}"` : ''}>${esc(t)}</button>`; }).join('')}</div></div>`;
 function seg(items, cur, act, label, extra = '') {
   return `<div role="tablist" aria-label="${esc(label)}" class="${C.seg}">${items.map(([k, t, icon]) =>
     `<button type="button" role="tab" aria-selected="${k === cur}" data-act="${act}" data-k="${k}" ${extra} class="${C.segBtn} ${k === cur ? segOn : segOff}">${icon ? ic(icon, C.i4) : ''}${esc(t)}</button>`).join('')}</div>`;
@@ -1277,7 +1304,7 @@ function masterPanel(r, st) {
 }
 function noticePanel(r, st) {
   const list = st.notices.length ? `<ul class="divide-y divide-border">${st.notices.map(([t, d, b]) => `<li class="py-3"><div class="flex items-center gap-2">${ic('pin', 'w-4 h-4 text-muted-foreground')}<span class="font-medium text-foreground">${esc(t)}</span><span class="${C.muted}">${d}</span></div><p class="${C.muted} mt-1">${esc(b)}</p></li>`).join('')}</ul>`
-    : `<div class="${C.empty}"><div class="${C.emptyIcon}">${ic('megaphone')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">目前沒有公告</p><p class="${C.muted}">${canEdit() ? '按右上「發布公告」通知所有學員。' : '講師發布公告後會顯示在這裡。'}</p></div></div>`;
+    : `<div class="${C.empty}"><div class="${C.emptyIcon}">${ic('megaphone')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">目前沒有公告</p><p class="${C.muted}">${canEdit() ? '按上方工具列的「發布公告」通知所有學員。' : '講師發布公告後會顯示在這裡。'}</p></div></div>`;
   const form = st.editing === 'notice' ? `<div class="rounded-xl border border-border p-4 space-y-3 bg-background"><h3 class="font-semibold text-foreground">發布公告</h3><div><label class="${C.fLabel}">標題</label><input id="nt-title" class="${C.fInput}" placeholder="例：第二梯次上課地點異動"></div><div><label class="${C.fLabel}">內容</label><textarea id="nt-body" rows="3" class="${C.fTextarea}"></textarea></div><div class="flex items-center justify-end gap-3"><button type="button" data-act="edit-cancel" class="${C.btnS}">取消</button><button type="button" data-act="notice-add" class="${C.btnP}">發布</button></div></div>` : '';
   return `<section class="${C.card} p-4 sm:p-6 space-y-4"><div class="flex items-center gap-2"><h2 class="${C.h2}">公告</h2>${note('§5.5', '公告＝課程討論的置頂主題（CourseAnnouncementsTab），與課程介紹是不同內容；發布需 training.discussion.moderate')}</div>${form}${list}</section>`;
 }
@@ -1427,7 +1454,7 @@ function examPanel(r, st) {
   const mgr = canEdit();
   if (mgr && st.examEdit) return examEditor(r, st);
   const ex = st.exams.find(e => e.exempt), pct = (ENR[r.id] || {}).pct || 0;
-  const iconBtn = (act, k, icon, label) => `<button type="button" data-act="${act}" data-k="${k}" aria-label="${label}" title="${label}" class="${C.btnG} w-10 h-10 px-0">${ic(icon, C.i4)}</button>`;
+  const iconBtn = (act, k, icon, label) => `<button type="button" data-act="${act}" data-k="${k}" aria-label="${label}" title="${label}" class="${C.rowAct}">${ic(icon, C.i4)}</button>`;   // 表格列動作：核心 EntityRowActions
   const learnerAct = e => { const os = openState(e);
     if (e.method !== '線上測驗') return `<span class="${C.muted}">由考核人員安排</span>`;
     if (os) return `<span class="${C.muted}">${os}</span>`;
@@ -1448,7 +1475,7 @@ function examPanel(r, st) {
     <p class="${C.muted}">${mgr ? '這門課用哪些方式考核學員，各在什麼時候考。點項目名稱展開學員結果；按鉛筆修改設定與題目。' : '這門課的考核項目與你的結果。'}</p>
     ${!mgr && ex ? `<div class="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted p-3 text-sm text-foreground"><span class="flex-1" style="min-width:12rem">這門課可以以考代訓：通過「${esc(ex.name)}」（${esc(passText(ex))}，最多 ${ex.xAtt} 次）就視為完課，不必修課。</span><button type="button" data-act="learn-start" data-id="${esc(r.id)}" class="${C.btnO}">挑戰測驗</button></div>` : ''}
     ${st.exams.length ? subTable(mgr ? ['考核項目', '時機', '考核方式', '及格標準', '開放期間', '以考代訓', '通過／已考', '動作'] : ['考核項目', '時機', '考核方式', '及格標準', '開放期間', '我的結果', '動作'], rows)
-      : `<div class="${C.empty}"><div class="${C.emptyIcon}">${ic('clipboard-check')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">尚未設定考核</p><p class="${C.muted}">${mgr ? '按右上「新增考核」，選擇線上測驗、筆試、口試或術科實作等方式，並設定課前、課中或課後。' : '這門課沒有考核項目。'}</p></div></div>`}
+      : `<div class="${C.empty}"><div class="${C.emptyIcon}">${ic('clipboard-check')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">尚未設定考核</p><p class="${C.muted}">${mgr ? '按上方工具列的「新增考核」，選擇線上測驗、筆試、口試或術科實作等方式，並設定課前、課中或課後。' : '這門課沒有考核項目。'}</p></div></div>`}
   </section>`;
 }
 /* 大題下方的小計與檢查結果；輸入數字時只更新這一小塊，不整頁重畫 */
@@ -1516,7 +1543,7 @@ function examEditor(r, st) {
         ${f('ex-limit', '時間限制（分鐘）', `<input id="ex-limit" type="number" min="0" data-ex="limit" class="${C.fInput}" value="${online ? d.limit : ''}"${online ? '' : ' disabled'}>`, online ? '0＝不限時。時間到自動交卷' : '這種方式由考核人員掌握時間，系統不計時')}
         ${online ? f('ex-pass', '及格分數', `<input id="ex-pass" type="number" min="0" max="100" data-ex="pass" class="${C.fInput}" value="${esc(d.pass)}">`, '百分制，0–100') : f('ex-pass', '及格標準', `<input id="ex-pass" data-ex="pass" class="${C.fInput}" value="${esc(d.pass)}" placeholder="例：檢核表全數通過">`)}
       </div></section>`;
-  const rail = `<div role="radiogroup" aria-labelledby="ex-method-l" class="${C.card} p-4 space-y-2"><div class="flex flex-wrap items-center gap-2"><h3 id="ex-method-l" class="font-semibold text-foreground">考核方式</h3>${note('考核-4', '考核方式放左側；選了之後右側換成該方式的內容。手機上排在基本設定下面、內容上面')}</div>
+  const rail = `<div role="radiogroup" aria-labelledby="ex-method-l" class="${C.card} ${CORE.cardPad} space-y-2"><div class="flex flex-wrap items-center gap-2"><h3 id="ex-method-l" class="font-semibold text-foreground">考核方式</h3>${note('考核-4', '考核方式放左側；選了之後右側換成該方式的內容。手機上排在基本設定下面、內容上面')}</div>
       ${EXAM_METHODS.map((m, i) => `<label class="flex items-start gap-3 rounded-lg border p-3 ${d.isNew ? 'cursor-pointer' : ''} ${d.method === m ? 'border-primary bg-muted' : 'border-border'}"><input type="radio" id="ex-method-${i}" name="ex-method" data-ex="method" value="${m}" ${d.method === m ? 'checked' : ''} ${d.isNew || d.method === m ? '' : 'disabled'} class="mt-0.5 accent-primary"><span><span class="block text-sm font-medium text-foreground">${m}</span><span class="block text-xs text-muted-foreground">${METHOD_HINT[m]}</span></span></label>`).join('')}
       ${d.isNew ? '' : `<p class="${C.fHelp}">建立後不能改考核方式。要換方式請另外新增一項。</p>`}</div>`;
   const used = online && d.quiz !== NEW_QUIZ ? (quizOf(d.quiz) || {}).used || 0 : 0, hasDraw = online && q.parts.some(p => p.mode === 'draw');
@@ -1525,7 +1552,7 @@ function examEditor(r, st) {
       <div class="${cx(C.grid, C.g22)}">${f('ex-quiz', '試卷', exSel('ex-quiz', 'data-ex="quiz"', [...QUIZ_BANK.map(x => [x.t, x.t]), [NEW_QUIZ, '＋ 新建試卷']], d.quiz), '試卷只放題目，可以給多門課共用。基本設定與作答規則只屬於這門課。')}
         ${d.quiz === NEW_QUIZ ? f('ex-qtitle', '試卷標題', `<input id="ex-qtitle" data-qz="t" class="${C.fInput}" value="${esc(q.t)}" placeholder="留空＝和考核名稱相同">`) : ''}</div>
       ${used ? `<div role="note" class="flex flex-wrap items-start gap-2 rounded-lg bg-warning-light p-3 text-sm text-warning-on-surface">${ic('alert-triangle', C.i4 + ' shrink-0 mt-0.5')}<span class="flex-1" style="min-width:12rem">這份試卷也用在其他 ${used} 門課。在這裡改題目，那些課會一起變；基本設定與作答規則不受影響。</span><button type="button" data-act="exam-qz-fork" class="${C.btnO}">${ic('copy', C.i4)}複製成新試卷再改</button></div>` : ''}
-      <div class="flex flex-wrap items-center justify-between gap-2"><p class="text-sm font-medium text-foreground">題目</p><div class="flex flex-wrap items-center gap-2"><button type="button" id="ex-imp" data-act="exam-imp-open" class="${C.btnO}">${ic('upload', C.i4)}匯入題目</button><button type="button" id="ex-newq" data-act="exam-newq-open" class="${C.btnO}">${ic('plus', C.i4)}新增題目</button></div></div>
+      <div class="flex flex-wrap items-center gap-3"><p class="text-sm font-medium text-foreground">題目</p><div class="${C.toolbarL}" role="toolbar" aria-label="題目工具列"><button type="button" id="ex-newq" data-act="exam-newq-open" class="${C.tbAdd}">${ic('plus', 'w-3.5 h-3.5')}新增題目</button><button type="button" id="ex-imp" data-act="exam-imp-open" class="${cx(C.tbToggle, C.tbToggleOff)}">${ic('upload', C.i35)}匯入題目</button></div></div>
       <div class="space-y-3">${q.parts.map(p => partCard(d, p)).join('')}</div>
       <button type="button" data-act="exam-part-add" class="${C.btnO}">${ic('plus', C.i4)}新增大題</button>
       <div class="flex flex-wrap items-center gap-3 rounded-lg bg-muted p-3"><p id="ex-sum" class="flex-1 text-sm text-foreground" style="min-width:12rem" aria-live="polite">${quizSum(d)}</p><button type="button" id="ex-sample" data-act="exam-sample-open" class="${C.btnO}">${ic('eye', C.i4)}試抽一份看看</button></div>
@@ -1554,14 +1581,14 @@ function examEditor(r, st) {
         + (d.showMine || d.showAns || d.showExp ? pick('showWhen', '什麼時候看得到', ['now', '交卷後馬上顯示', '學員可以立刻檢討。還能再考時，可能把答案背起來。'], ['done', '通過或次數用完後才顯示', '還能再考的時候先不給答案。'], ['closed', '結束時間過後才顯示', d.to ? '所有人都考完才公布，避免答案外流。' : '要先在基本設定填結束時間。']) : ''))}
       <div class="rounded-lg bg-muted p-3 space-y-1"><p class="text-sm font-medium text-foreground">照這樣設定，學員會遇到的情況</p><ul id="ex-rule-sum" class="text-sm text-foreground space-y-1" style="list-style:disc;padding-inline-start:1.25rem" aria-live="polite">${ruleSum(d)}</ul></div>
     </section>` : '';
-  const exemptBox = `<section class="${C.card} p-4 space-y-3"><div class="flex flex-wrap items-center gap-2"><h3 class="font-semibold text-foreground">以考代訓</h3>${note('考核-8', '以考代訓移到左側考核方式的下方（2026-12-03 使用者要求）。只有線上測驗可以設定')}</div>
+  const exemptBox = `<section class="${C.card} ${CORE.cardPad} space-y-4"><div class="flex flex-wrap items-center gap-2"><h3 class="font-semibold text-foreground">以考代訓</h3>${note('考核-8', '以考代訓移到左側考核方式的下方（2026-12-03 使用者要求）。只有線上測驗可以設定')}</div>
       ${online ? `<label class="${C.fCheckLabel}" style="align-items:flex-start"><input type="checkbox" id="ex-exempt" data-ex="exempt" ${d.exempt ? 'checked' : ''} class="${C.fCheck}" style="margin-top:0.125rem"><span class="${C.fCheckText}">通過這項考核就視為完課，不必修課</span></label>
       ${d.exempt ? `<div class="space-y-3">${f('ex-xatt', '可挑戰次數', `<input id="ex-xatt" type="number" min="1" data-ex="xAtt" class="${C.fInput}" value="${d.xAtt}">`)}${f('ex-hours', '時數認定', exSel('ex-hours', 'data-ex="hours"', HOURS_POLICY, d.hours))}${f('ex-xnote', '給學員的說明', `<input id="ex-xnote" data-ex="xNote" class="${C.fInput}" value="${esc(d.xNote || '')}" placeholder="例：已有操作證照者可直接挑戰">`)}</div><p class="${C.fHelp}">一門課只能指定一項考核作為以考代訓；儲存後會取消其他項目的勾選。</p>` : ''}` : `<p class="${C.muted}" style="white-space:normal">只有「線上測驗」可以設為以考代訓。</p>`}</section>`;
-  return `<div class="space-y-4">
+  return `<div class="${CORE.stack}">
     <div><button type="button" data-act="exam-edit-close" class="${C.fhBack.replace('mb-4', '')}">${ic('arrow-left', C.i4)}返回考核清單</button></div>
     <div class="flex flex-wrap items-center gap-2"><h2 class="${C.h2}">${d.isNew ? '新增考核' : `編輯考核：${esc(d.name0)}`}</h2>${note('考核-1', '新增與編輯考核改成一個編輯畫面（原本是清單上方的小表單與展開列）：上方基本設定、左側考核方式、右側是該方式的內容')}</div>
     ${basic}
-    <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-start"><div class="space-y-4" style="flex:1 1 14rem;min-width:0">${rail}${exemptBox}</div><div class="space-y-4" style="flex:4 1 30rem;min-width:0">${onlineBox}${rulesBox}</div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-start"><div class="${CORE.stack}" style="flex:1 1 16rem;min-width:0">${rail}${exemptBox}</div><div class="${CORE.stack}" style="flex:4 1 30rem;min-width:0">${onlineBox}${rulesBox}</div></div>
     <div class="flex flex-wrap items-center justify-between gap-3">${d.isNew ? '<span></span>' : `<button type="button" data-act="exam-del" data-k="${d.id}" class="${C.btnG} text-muted-foreground hover:text-destructive">${ic('trash-2', C.i4)}移除這項考核</button>`}<div class="flex items-center gap-3"><button type="button" data-act="exam-edit-close" class="${C.btnS}">取消</button><button type="button" id="ex-save" data-act="exam-save" class="${C.btnP}"${noUnit ? ' disabled' : ''}>${d.isNew ? '建立考核' : '儲存考核'}</button></div></div>
   </div>`;
 }
@@ -1700,22 +1727,23 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && EXD.kind) 
 ['co-toggle', 'enr-toggle', 'exam-toggle', 'exam-add-open', 'exam-edit', 'exam-edit-close', 'exam-timing', 'exam-qz-fork', 'exam-part-add', 'exam-part-del', 'exam-q-del', 'exam-copy', 'exam-del', 'exam-save', 'exam-pick-open', 'exam-imp-open', 'exam-newq-open', 'exam-sample-open', 'exd-sample-again', 'exd-close', 'exd-pick-ok', 'exd-imp-tpl', 'exd-imp-file', 'exd-imp-next', 'exd-imp-back', 'exd-imp-ok', 'exd-newq-ok'].forEach(a => NO_RENDER.add(a));
 /* 頁首主動作：跟著目前次分頁走，按鈕文字寫出要編輯的物件（一頁只有一顆實心主按鈕） */
 function primaryAction(r, sub, st) {
-  const P = (label, icon, attr) => `<button type="button" ${attr} class="${C.btnP}">${ic(icon, C.i4)}${label}</button>`;
+  const L = (label, icon, attr) => `<button type="button" ${attr} class="${CORE.act} hover:opacity-90" style="${CORE.actSolidStyle}">${ic(icon, C.i4)}${label}</button>`;   // 學員的學習動作：頁首主動作鈕（核心 DetailActionButton 實心）
+  const P = (label, icon, attr) => `<button type="button" ${attr} aria-label="${label}" class="${C.tbAdd}">${ic(icon, 'w-3.5 h-3.5')}<span class="${C.smInline}">${label}</span></button>`;   // 編輯者的新增／編輯：內容卡片工具列左側（核心 StandardListToolbar 主按鈕）
   if (!canEdit()) {
     const e = ENR[r.id];
-    if (!e) return P('立即報名', 'play', `data-act="lc-enroll" data-id="${esc(r.id)}"`);
-    if (resumeOf(r.id)) return P('繼續學習', 'play', `data-act="lc-resume" data-id="${esc(r.id)}"`);
-    return P(e.status === 'completed' ? '查看學習紀錄' : e.pct > 0 ? '繼續學習' : '開始學習', 'play', `data-act="learn-start" data-id="${esc(r.id)}"`);
+    if (!e) return L('立即報名', 'play', `data-act="lc-enroll" data-id="${esc(r.id)}"`);
+    if (resumeOf(r.id)) return L('繼續學習', 'play', `data-act="lc-resume" data-id="${esc(r.id)}"`);
+    return L(e.status === 'completed' ? '查看學習紀錄' : e.pct > 0 ? '繼續學習' : '開始學習', 'play', `data-act="learn-start" data-id="${esc(r.id)}"`);
   }
   if (st.editing) return '';
   return ({
     intro: () => P('編輯課程介紹', 'pen-line', 'data-act="edit" data-k="intro"'),
     master: () => P('編輯課程主檔', 'pen-line', 'data-act="edit" data-k="master"'),
-    notice: () => P('發布公告', 'megaphone', 'data-act="edit" data-k="notice"'),
+    notice: () => P('發布公告', 'plus', 'data-act="edit" data-k="notice"'),
     content: () => P('編輯內容', 'pen-line', `data-go="${builderPath(r.id)}"`),
     material: () => P('上傳教材', 'upload', 'data-act="save" data-t="教材上傳（示意）"'),
-    cohorts: () => P('新增梯次', 'calendar-days', 'data-act="cohort-open"'),
-    exam: () => st.examEdit ? '' : P('新增考核', 'clipboard-check', 'data-act="exam-add-open"'),
+    cohorts: () => P('新增梯次', 'plus', 'data-act="cohort-open"'),
+    exam: () => st.examEdit ? '' : P('新增考核', 'plus', 'data-act="exam-add-open"'),
   }[sub] || (() => ''))();
 }
 VIEWS.ws = cur => {
@@ -1727,17 +1755,24 @@ VIEWS.ws = cur => {
   const panel = { intro: () => introPanel(r, st), master: () => masterPanel(r, st), notice: () => noticePanel(r, st), cohorts: () => cohortsPanel(r, st), exam: () => examPanel(r, st), comp: () => settingCard('comp', st), aud: () => settingCard('aud', st) }[sub];
   const back = { list: ['返回課程工作台', R_LIST], my: ['返回我的學習', R_MY], cat: ['返回課程目錄', R_CAT] }[WS_FROM];
   const e = ENR[r.id];
-  $('#view').innerHTML = `<div class="h-full overflow-y-auto bg-background"><div class="px-3 py-4 sm:p-6 pb-16 space-y-4">
+  /* 2026-12-04：新增／編輯按鈕從頁首（上架旁）移到內容卡片的工具列左側，排法同課程工作台、我的學習 */
+  const act = primaryAction(r, sub, st), subName = subs.find(x => x[0] === sub)[1];
+  const bar = canEdit() && act ? `<div class="${C.toolbarL}" role="toolbar" aria-label="${esc(subName)}工具列">${act}${note('§5.6b', '新增與編輯放在內容卡片的工具列左側（核心 StandardListToolbar 的主按鈕），和課程工作台、我的學習同一種排法；按鈕文字寫出要編輯的物件')}</div>` : '';
+  let body = panel ? panel() : `<section class="${C.card} ${CORE.cardPad} space-y-4"><p class="${C.muted}">「${esc(subName)}」沿用現有分頁內容（本原型不重畫）。</p></section>`;
+  if (bar) body = /^\s*<section[^>]*>/.test(body) ? body.replace(/^\s*<section[^>]*>/, m => m + bar) : bar + body;
+  $('#view').innerHTML = `<div class="h-full overflow-y-auto bg-background"><div class="${CORE.insetX} pt-4 sm:pt-6 pb-4 space-y-4">
     <div class="flex items-center gap-2"><a href="#" data-go="${back[1]}" class="${C.fhBack.replace('mb-4', '')}">${ic('arrow-left', C.i4)}${back[0]}</a>${note('D1', '返回回到進來的地方（課程工作台／我的學習／課程目錄）')}</div>
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="flex items-start gap-3 min-w-0"><div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 bg-module-primary/15">${ic('graduation-cap', 'w-6 h-6 text-module-primary')}</div>
         <div class="min-w-0">${canEdit() ? badge(r.isPublished) : e ? `<span class="${C.badgeLive}">${e.status === 'completed' ? '已完成' : `已報名・進度 ${e.pct}%`}</span>` : `<span class="${C.badgeOpt}">尚未報名</span>`}<h1 class="smarter-page-title font-bold text-foreground mt-1 break-words">${esc(r.courseName)}</h1><p class="${C.muted}">${esc(r.id)} ・ ${r.estimatedHours ? r.estimatedHours + ' 小時' : '時數未設定'} ・ ${st.units.filter(u => u.saved).length} 個單元</p></div></div>
-      <div class="flex items-center gap-2">${note('§5.6', canEdit() ? '主按鈕跟著次分頁變，文字寫出要編輯的物件；上架／下架固定為外框鈕' : '學員：同一頁，沒有編輯／上架；主按鈕是學習動作')}${canEdit() ? `<button type="button" data-act="publish" data-id="${esc(r.id)}" class="${C.btnO}">${ic(r.isPublished ? 'eye-off' : 'globe', C.i4)}${r.isPublished ? '下架' : '上架'}</button>` : ''}${primaryAction(r, sub, st)}</div>
+      <div class="flex items-center gap-2">${note('§5.6', canEdit() ? '頁首只留上架／下架（核心 DetailActionButton 外框）；新增與編輯移到內容卡片的工具列左側' : '學員：同一頁，沒有編輯／上架；主按鈕是學習動作（核心 DetailActionButton 實心）')}${canEdit() ? `<button type="button" data-act="publish" data-id="${esc(r.id)}" class="${CORE.actOutline}">${ic(r.isPublished ? 'eye-off' : 'globe', C.i4)}${r.isPublished ? '下架' : '上架'}</button>` : act}</div>
     </div>
     ${resumeOf(r.id) ? `<div class="flex flex-wrap items-center gap-3 rounded-lg bg-muted/60 p-3">${ic('history', 'h-4 w-4 shrink-0 text-muted-foreground')}<p class="min-w-0 flex-1 text-sm text-foreground"><span class="text-muted-foreground">上次學習到</span> <span class="font-medium">${esc(resumeOf(r.id))}</span></p>${canEdit() ? `<button type="button" data-act="lc-resume" data-id="${esc(r.id)}" class="${C.btnO}">${ic('play', C.i4)}繼續學習</button>` : ''}${note('§5.10', '有書籤才顯示（CourseHubHeader）；學員時頁首主按鈕就是「繼續學習」，不重複')}</div>` : ''}
-    <div class="flex flex-wrap items-center gap-2">${seg(groups.map(x => [x[0], label(x), x[2]]), g[0], 'wtab', '課程頁')}${note('D2', '16 個平鋪分頁收成 5 組（原「設定」組拆回各物件旁）；組內再用次層切換')}</div>
-    ${subs.length > 1 ? `<div role="tablist" aria-label="${label(g)}" class="flex flex-wrap gap-1 border-b border-border">${subs.map(([k, t]) => `<button type="button" role="tab" aria-selected="${k === sub}" data-act="wsub" data-k="${k}" class="px-3 py-2 text-sm -mb-px border-b-2 ${k === sub ? 'border-primary text-primary font-medium' : 'border-transparent text-muted-foreground hover:text-foreground'}">${t}</button>`).join('')}</div>` : ''}
-    ${panel ? panel() : `<section class="${C.card} p-6"><p class="${C.muted}">「${esc(subs.find(x => x[0] === sub)[1])}」沿用現有分頁內容（本原型不重畫）。</p></section>`}
+    ${note('D2', '16 個平鋪分頁收成 5 組（原「設定」組拆回各物件旁）；組內再用次層切換。兩層都用核心 TabNavigation：上層是底線樣式（和我的學習相同），下層是 minimal 樣式')}</div>
+    ${coreTabs(groups.map(x => [x[0], label(x), x[2]]), g[0], 'wtab', '課程頁')}
+    ${subs.length > 1 ? coreSubTabs(subs, sub, 'wsub', label(g)) : ''}
+    <div class="${CORE.insetX} ${subs.length > 1 ? '' : 'pt-4 sm:pt-6 '}pb-16 ${CORE.stack}">
+    ${body}
   </div></div>`;
 };
 Object.assign(ACT, {
@@ -2294,6 +2329,7 @@ function tmToolbar() {
   const on = TM.filters, n = (TM.q.trim() ? 1 : 0) + (TM.dept ? 1 : 0) + (TM.status ? 1 : 0) + (TM.course ? 1 : 0), hint = `目前範圍：${tmScope().label}`;
   return `<div class="flex flex-wrap items-center justify-between gap-y-2 gap-x-2 pb-1 px-4 sm:px-5" role="toolbar" aria-label="列表工具列">
     <div class="flex items-center gap-1.5 text-xs whitespace-nowrap min-w-0">
+      ${tmScope().kind !== 'none' && tmCanAct() ? `<button type="button" id="tm-assign" data-act="tm-assign" aria-label="指派課程" class="${C.tbAdd}">${ic('plus', 'w-3.5 h-3.5')}<span class="${C.smInline}">指派課程</span></button>` : ''}
       <button type="button" data-act="tm-filters" class="${TB_BTN} ${on ? 'font-semibold' : 'text-muted-foreground hover:text-foreground'}" aria-label="篩選" aria-pressed="${on}"${on ? ' style="color: var(--module-primary); background-color: color-mix(in srgb, var(--module-primary) 6%, transparent);"' : ''}>${ic('filter', 'w-3.5 h-3.5')}<span class="hidden sm:inline">${n ? `篩選（${n}）` : '篩選'}</span></button>
       <button type="button" data-act="tm-refresh" aria-label="重新整理" title="重新整理" class="${TB_BTN} p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted">${ic('refresh-cw', 'w-3.5 h-3.5')}</button>
       ${n ? `<button type="button" data-act="tm-clear" class="${TB_BTN} text-muted-foreground hover:text-foreground">${ic('x', 'w-3.5 h-3.5')}清除篩選</button>` : ''}
@@ -2352,7 +2388,7 @@ VIEWS.team = () => {
       <div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 bg-module-primary/15">${ic('users', 'w-5 h-5 text-module-primary')}</div>
       <div class="min-w-0"><div class="flex items-baseline gap-2"><h1 class="smarter-page-title font-bold text-foreground truncate">團隊學習</h1>${sc.kind === 'none' ? '' : `<span class="text-sm text-muted-foreground">·</span><span class="text-sm text-muted-foreground">${rows.length} 人</span>`}${note('團隊-1', '現有的團隊學習改成以人為單位：一列一個人，看得到每個人的必修完成、逾期與到期日')}</div>
       ${sc.kind === 'none' ? '' : `<p class="${C.muted}">統計只算必修課程。</p>`}</div></div>
-    ${sc.kind !== 'none' && tmCanAct() ? `<button type="button" data-act="tm-assign" class="${C.btnP}">${ic('user-check', C.i4)}指派課程</button>` : ''}</div>`;
+    </div>`;
   const body = sc.kind === 'none'
     ? `<div class="${C.card}">${tmEmpty('找不到你的所屬部門', '你有檢視團隊學習的權限，但系統查不到你的在職員工資料或所屬部門，所以沒有可以顯示的成員。請聯絡人資確認你的員工資料。')}</div>`
     : `${tmKpi(base)}
