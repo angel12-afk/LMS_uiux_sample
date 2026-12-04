@@ -1212,7 +1212,7 @@ VIEWS.new = cur => {
       ${done.units ? `<ul class="divide-y divide-border rounded-lg border border-border">${st.units.filter(u => u.saved).map(u => `<li class="flex items-center gap-3 px-3 py-2 text-sm text-foreground">${ic('file-text', 'h-4 w-4 shrink-0 text-muted-foreground')}<span class="min-w-0 flex-1 break-words">${esc(u.title)}</span><span class="${C.muted}">${u.blocks.length} 個區塊</span></li>`).join('')}</ul>` : ''}
       <button type="button" data-act="wz-builder" class="${C.btnO}">${ic('pen-line', C.i4)}編輯內容</button>${note('W3', '內容編輯器是全螢幕獨立頁面，放不進右欄；這一步是摘要加入口，離開編輯器回到精靈同一步')}</div>`,
     aud: () => wzBare(settingCard('aud', st)),
-    comp: () => wzBare(settingCard('comp', st)),
+    comp: () => `<div class="space-y-4"><div><button type="button" id="cp-open" data-act="add-comp" class="${C.btnO}">${ic('target', C.i4)}新增對應</button></div>${wzBare(settingCard('comp', st))}</div>`,
     cohorts: () => `<div class="space-y-4">${st.cohortOpen ? '' : `<div><button type="button" id="co-open" data-act="cohort-open" class="${C.btnO}">${ic('calendar-days', C.i4)}新增梯次</button></div>`}${wzBare(cohortsPanel(r, st))}</div>`,
     publish: () => `<ul class="divide-y divide-border">${steps.slice(0, -1).map(s => `<li class="flex flex-wrap items-center gap-3 py-3">${wzDot(s.done ? 'done' : 'todo')}
       <span class="min-w-0 flex-1"><span class="font-medium text-foreground">${s.title}</span><span class="${W.requiredBadge}">${s.required ? '必要' : '選填'}</span><br><span class="${C.muted}">${summary[s.id]}</span></span>
@@ -1339,7 +1339,7 @@ function audRules(st) {
 function settingCard(k, st) {
   const save = t => `<div class="flex justify-end pt-4"><button type="button" data-act="save" data-t="${t}" class="${C.btnP}">儲存${t}</button></div>`;
   const body = {
-    comp: `<h2 class="${C.h2} mb-1">對應職能</h2><p class="${C.muted} mb-4">學員完課後，會自動取得下列職能等級。</p><div class="${C.tblClip} border border-border"><table class="w-full text-sm"><thead class="${C.thead}"><tr><th class="${C.th}">職能項目</th><th class="${C.th}">授予等級</th><th class="${C.th}">需術科通過</th><th class="${C.th}"><span class="sr-only">動作</span></th></tr></thead><tbody class="${C.tbody}">${st.comps.length ? st.comps.map(c => `<tr><td class="${C.td}">${c[0]}</td><td class="${C.td}">${c[1]}</td><td class="${C.td}">${c[2]}</td><td class="${C.td}"><button type="button" class="${C.btnG}">移除</button></td></tr>`).join('') : `<tr><td colspan="4" class="${C.td} text-center text-muted-foreground">尚未設定對應職能</td></tr>`}</tbody></table></div><div class="flex justify-between pt-4"><button type="button" data-act="add-comp" class="${C.btnO}">${ic('target', C.i4)}新增對應</button><button type="button" data-act="save" data-t="對應職能" class="${C.btnP}">儲存對應職能</button></div>`,
+    comp: `<h2 class="${C.h2} mb-1">對應職能</h2><p class="${C.muted} mb-4">學員完課後，會自動取得下列職能等級。</p><div class="${C.tblClip} border border-border"><table class="w-full text-sm"><thead class="${C.thead}"><tr><th class="${C.th}">職能項目</th><th class="${C.th}">授予等級</th><th class="${C.th}">需術科通過</th><th class="${C.th}"><span class="sr-only">動作</span></th></tr></thead><tbody class="${C.tbody}">${st.comps.length ? st.comps.map((c, i) => `<tr><td class="${C.td}">${esc(c[0])}</td><td class="${C.td}">${esc(c[1])}</td><td class="${C.td}">${c[2]}</td><td class="${C.td}"><div class="flex items-center gap-1">${exIconBtn('comp-edit', `data-i="${i}"`, 'pen-line', `編輯「${esc(c[0])}」`, `cp-e-${i}`)}${exIconBtn('comp-del', `data-i="${i}"`, 'trash-2', `移除「${esc(c[0])}」`, `cp-d-${i}`)}</div></td></tr>`).join('') : `<tr><td colspan="4" class="${C.td} text-center text-muted-foreground">尚未設定對應職能</td></tr>`}</tbody></table></div>`,
     aud: `<h2 class="${C.h2} mb-1">可見對象</h2><p class="${C.muted} mb-4">設定誰能在課程目錄看到並報名這門課。</p><div class="grid gap-3 sm:grid-cols-2">${[['company', '全公司', '本公司所有人都看得到這門課'], ['audience', '指定對象', '只有符合下方任一條規則的人看得到']].map(([v, t, d]) => `<label class="${C.card} p-4 flex gap-3 cursor-pointer${st.audience === v ? ' border-module-primary ring-2 ring-inset ring-module-primary' : ''}"><input type="radio" name="aud" data-act="aud" data-k="${v}" ${st.audience === v ? 'checked' : ''} class="mt-1 accent-primary"><span><span class="font-medium text-foreground">${t}</span><br><span class="${C.muted}">${d}</span></span></label>`).join('')}</div>
       ${st.audience === 'audience' ? audRules(st) : ''}
       <div class="mt-4 rounded-lg border border-border bg-muted p-3 text-sm text-foreground">${note('§4', '補上提示：梯次代碼可繞過可見對象（公司設定預設開）')}持梯次代碼的學員不受此限制（公司設定）。<a href="#" data-go="/training/settings/course-audience" class="text-primary underline">查看公司的可見對象設定</a></div>${save('可見對象')}`,
@@ -1461,7 +1461,7 @@ const windowText = e => e.from || e.to ? `${fmtDT(e.from) || '即日起'} ～ ${
 const openState = e => e.from && PROTO_NOW < e.from ? '尚未開放' : e.to && PROTO_NOW > e.to ? '已截止' : '';
 const examOrder = (st, e) => e.timing === 'pre' ? -1 : e.timing === 'post' ? 1e6 : st.units.findIndex(u => u.id === e.unit);
 const exSel = (id, attrs, opts, cur) => `<select id="${id}" ${attrs} class="${C.fInput}">${opts.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-const exD = () => wsx(CUR.id).examEdit, exPart = k => { const d = exD(); return d && d.qz ? d.qz.parts.find(p => p.id === k) : null; };
+const exD = () => CUR.name === 'bank' ? BK.edit : wsx(CUR.id).examEdit, exDraft = () => CUR.name === 'ws' || CUR.name === 'bank' ? exD() : null, exR = () => CUR.name === 'bank' ? VIEWS.bank(CUR) : VIEWS.ws(CUR), exPart = k => { const d = exD(); return d && d.qz ? d.qz.parts.find(p => p.id === k) : null; };
 
 function examResults(e) {
   const online = e.method === '線上測驗';
@@ -1507,6 +1507,7 @@ function partOut(p) {
   return n ? sub : err('還沒有選題目。');
 }
 function quizSum(d) { const s = quizStat(d.qz), pass = Number(d.pass) || 0;
+  if (s.n && d.i !== undefined) return `共 ${s.n} 題・滿分 ${s.pts} 分。及格分數在各課的考核裡設定。`;   // 題庫裡編輯試卷：沒有及格分數
   return s.n ? `共 ${s.n} 題・滿分 ${s.pts} 分・得 ${Math.ceil(s.pts * pass / 100)} 分以上算通過（及格分數 ${pass}，百分制）` : `<span class="text-error-on-surface">還沒有題目，學員無法作答。</span>`; }
 function partCard(d, p) {
   const k = p.id, G = 'display:grid;gap:0.75rem;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))', a = f => `data-pk="${k}" data-pf="${f}"`;
@@ -1629,8 +1630,8 @@ const exDlgShell = (title, desc, body, foot, size = 'max-w-2xl') => `<div class=
     ${body}<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end bg-background border-t border-border" style="position:sticky;bottom:-1.5rem;margin:0 -1.5rem -1.5rem;padding:1rem 1.5rem 1.5rem;z-index:1">${foot}</div></div>`;   // 按鈕列：核心 DialogFooter；內容太長時固定在視窗底部（核心沒有定義，自己寫）
 function exDlg() { let n = $('#ex-dlg'); if (!EXD.kind) { if (n) n.remove(); return; }
   if (!n) { n = document.createElement('div'); n.id = 'ex-dlg'; document.body.appendChild(n); }
-  n.innerHTML = { pick: exdPick, imp: exdImport, newq: exdNewQ, sample: exdSample, confirm: exdConfirm, cats: exdCats, attedit: exdAttEdit, attqr: exdAttQr, attrule: exdAttRule, cohort: exdCohort, notice: exdNotice }[EXD.kind](); }
-const exdTo = () => { const d = CUR.name === 'ws' ? exD() : null; return `<select id="exd-to" data-exd="to" class="${C.fInput}"><option value="">只放進題庫</option>${(d && d.qz ? d.qz.parts : []).filter(p => p.mode === 'pick').map(p => `<option value="${p.id}"${EXD.to === p.id ? ' selected' : ''}>放進題庫，並加進「${esc(p.name)}」</option>`).join('')}</select>`; };
+  n.innerHTML = { pick: exdPick, imp: exdImport, newq: exdNewQ, sample: exdSample, confirm: exdConfirm, cats: exdCats, attedit: exdAttEdit, attqr: exdAttQr, attrule: exdAttRule, cohort: exdCohort, notice: exdNotice, comp: exdComp, attses: exdAttSes }[EXD.kind](); }
+const exdTo = () => { const d = exDraft(); return `<select id="exd-to" data-exd="to" class="${C.fInput}"><option value="">只放進題庫</option>${(d && d.qz ? d.qz.parts : []).filter(p => p.mode === 'pick').map(p => `<option value="${p.id}"${EXD.to === p.id ? ' selected' : ''}>放進題庫，並加進「${esc(p.name)}」</option>`).join('')}</select>`; };
 function exdPickList() {
   const d = exD(), p = exPart(EXD.part), taken = new Set(d.qz.parts.filter(x => x !== p && x.mode === 'pick').flatMap(x => x.q)), kw = EXD.q.trim();
   const rows = qLive().filter(([q]) => (!kw || q.t.includes(kw)) && (!EXD.cat || q.cat === EXD.cat) && (!EXD.type || q.type === EXD.type) && (!EXD.diff || q.diff === EXD.diff));
@@ -1679,7 +1680,7 @@ function exdNewQ() {
       : q.type === '填空'
         ? `<div><label class="${C.fLabel}" for="nq-blanks">可接受的答案（一行一個）</label><textarea id="nq-blanks" data-nq="blanks" rows="3" class="${C.fTextarea}" placeholder="例：119">${esc(q.ans.join('\n'))}</textarea><p class="${C.fHelp}">學員的答案和任何一行相同就算答對。不分大小寫，前後空白不計。</p></div>`
         : `<fieldset class="space-y-2"><legend class="${C.fLabel}">項目（照正確順序排列）</legend>${q.opts.map((t, i) => `<div class="flex items-center gap-2"><span class="text-xs text-muted-foreground" style="min-width:1.25rem">${i + 1}.</span><input id="nq-o-${i}" data-nq-o="${i}" aria-label="第 ${i + 1} 個項目" class="${C.fInput}" value="${esc(t)}" placeholder="第 ${i + 1} 個項目">${rb('nq-up', i, 'chevron-up', `上移第 ${i + 1} 個項目`, i === 0)}${rb('nq-down', i, 'chevron-down', `下移第 ${i + 1} 個項目`, i === q.opts.length - 1)}${rb('nq-del', i, 'x', `移除第 ${i + 1} 個項目`, q.opts.length <= 2)}</div>`).join('')}${add(8, '新增項目')}<p class="${C.fHelp}">學員作答時看到的順序會打亂，要排回這裡的順序才算答對。</p></fieldset>`;
-  const d = CUR.name === 'ws' ? exD() : null;
+  const d = exDraft();
   return exDlgShell(edit ? '編輯題目' : '新增題目', edit ? (used ? `這題用在 ${used} 份試卷，修改後那些試卷會一起變。` : '修改後存回題庫。') : '建立後存進題庫，其他課程也能選用。',
     `<div><label class="${C.fLabel}" for="nq-t">題目內容<span class="${C.fReq}">*</span></label><textarea id="nq-t" data-nq="t" rows="2" class="${C.fTextarea}">${esc(q.t)}</textarea></div>
      <div style="display:grid;gap:0.75rem;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr))">${o('type', '題型', Q_TYPES)}${o('cat', '分類', Q_CATS)}${o('diff', '難度', Q_DIFFS)}</div>
@@ -1698,9 +1699,9 @@ Object.assign(ACT, {
   'exam-edit-close': el => exGuard(() => { wsx(CUR.id).examEdit = null; VIEWS.ws(CUR); }, el),
   'exam-timing': el => { const st = wsx(CUR.id), d = st.examEdit; d.timing = el.dataset.k; if (d.timing === 'in' && !st.units.some(u => u.id === d.unit)) d.unit = (st.units[0] || {}).id || ''; VIEWS.ws(CUR); },
   'exam-qz-fork': () => { const d = exD(); d.qz = { ...d.qz, t: d.qz.t + '（複本）', used: 0 }; d.quiz = NEW_QUIZ; VIEWS.ws(CUR); $('#ex-qtitle')?.focus({ preventScroll: true }); toast('已複製成新試卷，改題目不會影響其他課'); },
-  'exam-part-add': () => { const d = exD(); d.qz.parts.push(newPart(d.qz.parts.length)); VIEWS.ws(CUR); $(`#pf-name-${d.qz.parts.at(-1).id}`)?.focus({ preventScroll: true }); },
-  'exam-part-del': el => { const d = exD(); d.qz.parts = d.qz.parts.filter(p => p.id !== el.dataset.k); VIEWS.ws(CUR); },
-  'exam-q-del': el => { const p = exPart(el.dataset.k); p.q = p.q.filter(i => i !== Number(el.dataset.i)); VIEWS.ws(CUR); $(`#pf-pick-${p.id}`)?.focus({ preventScroll: true }); },
+  'exam-part-add': () => { const d = exD(); d.qz.parts.push(newPart(d.qz.parts.length)); exR(); $(`#pf-name-${d.qz.parts.at(-1).id}`)?.focus({ preventScroll: true }); },
+  'exam-part-del': el => { const d = exD(); d.qz.parts = d.qz.parts.filter(p => p.id !== el.dataset.k); exR(); },
+  'exam-q-del': el => { const p = exPart(el.dataset.k); p.q = p.q.filter(i => i !== Number(el.dataset.i)); exR(); $(`#pf-pick-${p.id}`)?.focus({ preventScroll: true }); },
   'exam-copy': el => { const st = wsx(CUR.id), e = st.exams.find(x => x.id === el.dataset.k); if (!e) return; st.exams.push({ ...e, id: 'e' + Date.now(), name: e.name + '（複本）', exempt: false }); VIEWS.ws(CUR); toast(e.method === '線上測驗' ? '已複製考核；兩項共用同一份試卷' : '已複製考核'); },
   'exam-del': el => { const st = wsx(CUR.id); st.exams = st.exams.filter(e => e.id !== el.dataset.k); st.examOpen = null; st.examEdit = null; VIEWS.ws(CUR); toast('考核已移除'); },
   'exam-rtab': el => { exD().rtab = el.dataset.k; VIEWS.ws(CUR); },
@@ -1721,12 +1722,12 @@ Object.assign(ACT, {
     if (item.exempt) st.exams.forEach(e => { if (e.id !== item.id) e.exempt = false; });
     st.examEdit = null; VIEWS.ws(CUR); toast(isNew ? '考核已建立' : '考核已儲存'); document.querySelector(`[data-act=exam-toggle][data-k="${item.id}"]`)?.focus({ preventScroll: true }); },
   'exam-pick-open': el => { const p = exPart(el.dataset.k); Object.assign(EXD, { kind: 'pick', part: p.id, sel: new Set(p.q), q: '', cat: '', type: '', diff: '', opener: el.id }); exDlg(); $('#exd-q')?.focus(); },
-  'exam-imp-open': el => { const d = CUR.name === 'ws' ? exD() : null; Object.assign(EXD, { kind: 'imp', step: 1, file: '', cat: Q_CATS[0], dup: 'skip', to: d && d.qz ? (d.qz.parts.find(p => p.mode === 'pick') || {}).id || '' : '', opener: el.id }); exDlg(); $('#exd-file')?.focus(); },
-  'exam-newq-open': el => { const d = CUR.name === 'ws' ? exD() : null; Object.assign(EXD, { kind: 'newq', qi: null, nq: { t: '', type: '單選', cat: Q_CATS[0], diff: '簡單', exp: '', ...qDefault('單選') }, to: d && d.qz ? (d.qz.parts.find(p => p.mode === 'pick') || {}).id || '' : '', opener: el.id }); exDlg(); $('#nq-t')?.focus(); },
+  'exam-imp-open': el => { const d = exDraft(); Object.assign(EXD, { kind: 'imp', step: 1, file: '', cat: Q_CATS[0], dup: 'skip', to: d && d.qz ? (d.qz.parts.find(p => p.mode === 'pick') || {}).id || '' : '', opener: el.id }); exDlg(); $('#exd-file')?.focus(); },
+  'exam-newq-open': el => { const d = exDraft(); Object.assign(EXD, { kind: 'newq', qi: null, nq: { t: '', type: '單選', cat: Q_CATS[0], diff: '簡單', exp: '', ...qDefault('單選') }, to: d && d.qz ? (d.qz.parts.find(p => p.mode === 'pick') || {}).id || '' : '', opener: el.id }); exDlg(); $('#nq-t')?.focus(); },
   'exam-sample-open': el => { Object.assign(EXD, { kind: 'sample', opener: el.id }); exDlg(); $('#exd-ok')?.focus(); },
   'exd-sample-again': () => { exDlg(); $('#exd-again')?.focus(); },
   'exd-close': () => { const o = EXD.opener; EXD.kind = null; exDlg(); if (o) document.getElementById(o)?.focus({ preventScroll: true }); },
-  'exd-pick-ok': () => { { const p = exPart(EXD.part); p.q = [...p.q.filter(i => EXD.sel.has(i)), ...[...EXD.sel].filter(i => !p.q.includes(i))]; } const o = EXD.opener; EXD.kind = null; exDlg(); VIEWS.ws(CUR); document.getElementById(o)?.focus({ preventScroll: true }); },
+  'exd-pick-ok': () => { { const p = exPart(EXD.part); p.q = [...p.q.filter(i => EXD.sel.has(i)), ...[...EXD.sel].filter(i => !p.q.includes(i))]; } const o = EXD.opener; EXD.kind = null; exDlg(); exR(); document.getElementById(o)?.focus({ preventScroll: true }); },
   'exd-imp-tpl': () => toast('已下載範本（示意）'),
   'exd-imp-file': () => { EXD.file = '題目匯入_堆高機安全.xlsx'; exDlg(); $('#exd-next')?.focus(); },
   'exd-imp-next': () => { EXD.step = 2; exDlg(); $('#exd-ok')?.focus(); },
@@ -1775,10 +1776,10 @@ function exDlgInput(t, changed) {
   else if (EXD.kind === 'imp' && changed && ds.exd === 'dup') { exDlg(); $('#exd-dup')?.focus(); }
   return true;
 }
-document.addEventListener('input', e => { const t = e.target; if (!t.dataset) return; if (EXD.kind && exDlgInput(t, false)) return; if (CUR.name === 'bank') return void bkInput(t, false); if (CUR.name === 'take') return void tkInput(t, false); if (CUR.name !== 'ws') return;
+document.addEventListener('input', e => { const t = e.target; if (!t.dataset) return; if (EXD.kind && exDlgInput(t, false)) return; if (CUR.name === 'bank' && !BK.edit) return void bkInput(t, false); if (CUR.name === 'take') return void tkInput(t, false); if (CUR.name !== 'ws' && CUR.name !== 'bank') return;
   const d = exD(); if (d && !exToggle(t) && exSet(d, t)) { d.dirty = true; exOut(); } });
-document.addEventListener('change', e => { const t = e.target; if (!t.dataset) return; if (EXD.kind && exDlgInput(t, true)) return; if (CUR.name === 'bank') return void bkInput(t, true); if (CUR.name === 'take') return void tkInput(t, true); if (CUR.name !== 'ws') return;
-  const d = exD(); if (d && exToggle(t) && exSet(d, t)) { d.dirty = true; VIEWS.ws(CUR); } });
+document.addEventListener('change', e => { const t = e.target; if (!t.dataset) return; if (EXD.kind && exDlgInput(t, true)) return; if (CUR.name === 'bank' && !BK.edit) return void bkInput(t, true); if (CUR.name === 'take') return void tkInput(t, true); if (CUR.name !== 'ws' && CUR.name !== 'bank') return;
+  const d = exD(); if (d && exToggle(t) && exSet(d, t)) { d.dirty = true; exR(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && EXD.kind) ACT['exd-close'](); });
 ['co-toggle', 'enr-toggle', 'exam-toggle', 'exam-add-open', 'exam-edit', 'exam-edit-close', 'exam-timing', 'exam-qz-fork', 'exam-part-add', 'exam-part-del', 'exam-q-del', 'exam-copy', 'exam-del', 'exam-save', 'exam-pick-open', 'exam-imp-open', 'exam-newq-open', 'exam-sample-open', 'exd-sample-again', 'exd-close', 'exd-pick-ok', 'exd-imp-tpl', 'exd-imp-file', 'exd-imp-next', 'exd-imp-back', 'exd-imp-ok', 'exd-newq-ok'].forEach(a => NO_RENDER.add(a));
 /* ══ 2026-12-03 第三版：確認對話框、未儲存提醒、分類管理、題庫頁、學員作答畫面、拖曳排序 ══ */
@@ -1788,9 +1789,9 @@ const exIconBtn = (act, attrs, icon, label, id) => `<button type="button"${id ? 
 function exdConfirm() { return exDlgShell(EXD.title, EXD.desc, '', `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">${EXD.cancel || '取消'}</button><button type="button" id="exd-ok" data-act="exd-confirm-ok" class="${EXD.danger ? C.btnP.replace('bg-primary text-primary-foreground hover:bg-primary/90', 'bg-destructive text-destructive-foreground hover:bg-destructive/90') : C.btnP}">${EXD.ok}</button>`); }
 const exConfirm = o => { Object.assign(EXD, { kind: 'confirm', cancel: '', danger: false, opener: '', ...o }); exDlg(); $(EXD.danger ? '#exd-cancel' : '#exd-ok')?.focus(); };
 /* 未儲存提醒：比照核心 DiscardChangesDialog 與 useBeforeUnload。考核編輯畫面有改動時，取消、返回、換分頁、換頁都先問；關閉或重新整理瀏覽器由瀏覽器自己的對話框問 */
-function exGuard(fn, el) { const d = CUR.name === 'ws' ? exD() : null; if (!d || !d.dirty) return fn();
-  exConfirm({ title: '有尚未儲存的變更', desc: '離開後，這項考核剛才修改的內容不會保留。', ok: '放棄變更並離開', cancel: '繼續編輯', danger: true, opener: (el && el.id) || 'ex-name', fn: () => { wsx(CUR.id).examEdit = null; fn(); } }); }
-window.addEventListener('beforeunload', e => { const d = CUR.name === 'ws' ? exD() : null; if (d && d.dirty) { e.preventDefault(); e.returnValue = ''; } });
+function exGuard(fn, el) { const d = exDraft(); if (!d || !d.dirty) { if (CUR.name === 'bank') BK.edit = null; return fn(); }
+  exConfirm({ title: '有尚未儲存的變更', desc: '離開後，剛才修改的內容不會保留。', ok: '放棄變更並離開', cancel: '繼續編輯', danger: true, opener: (el && el.id) || (CUR.name === 'bank' ? 'ex-qtitle' : 'ex-name'), fn: () => { if (CUR.name === 'bank') BK.edit = null; else wsx(CUR.id).examEdit = null; fn(); } }); }
+window.addEventListener('beforeunload', e => { const d = exDraft(); if (d && d.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 /* 分類管理 */
 function exdCats() {
@@ -1809,7 +1810,7 @@ function catRename(i, t) { const v = t.value.trim(), old = Q_CATS[i]; if (v === 
 /* ── 題庫頁（側欄「線上測驗」，/training/quizzes）：題目清單＋試卷清單。比照核心清單版型：篩選面板預設收合、手機維持表格首欄固定 ── */
 const BK = { tab: 'q', q: '', cat: '', type: '', diff: '', filters: false, page: 1 }, BK_PER = 8, BANK_CODE = 'training.quiz.manage';
 const zUsed = z => z.used + Object.values(WS).reduce((n, st) => n + (st.exams || []).filter(e => e.quiz === z.t).length, 0);
-VIEWS.bank = () => {
+VIEWS.bank = () => { if (BK.edit) return bkPaperView();
   const kw = BK.q.trim(), all = qLive(), rows = all.filter(([q]) => (!kw || q.t.includes(kw)) && (!BK.cat || q.cat === BK.cat) && (!BK.type || q.type === BK.type) && (!BK.diff || q.diff === BK.diff));
   const pages = Math.max(1, Math.ceil(rows.length / BK_PER)); BK.page = Math.min(Math.max(1, BK.page), pages);
   const slice = rows.slice((BK.page - 1) * BK_PER, BK.page * BK_PER), n = (kw ? 1 : 0) + (BK.cat ? 1 : 0) + (BK.type ? 1 : 0) + (BK.diff ? 1 : 0), isQ = BK.tab === 'q';
@@ -1821,12 +1822,12 @@ VIEWS.bank = () => {
       <td class="${C.td}"><div class="flex items-center gap-1">${exIconBtn('bk-q-edit', `data-i="${i}"`, 'pen-line', `編輯「${esc(q.t)}」`, `bk-e-${i}`)}${exIconBtn('bk-q-copy', `data-i="${i}"`, 'copy', `複製「${esc(q.t)}」`, `bk-c-${i}`)}${exIconBtn('bk-q-del', `data-i="${i}"`, 'trash-2', `刪除「${esc(q.t)}」`, `bk-d-${i}`)}</div></td></tr>`; }).join(''));
   const pTable = () => table(['試卷', '大題', '題數', '滿分', '用在幾項考核', '動作'], QUIZ_BANK.map((z, i) => { const s = quizStat(z), u = zUsed(z);
     return `<tr class="bg-card"><td class="px-4 py-2.5 font-medium text-foreground whitespace-nowrap"${TM_STICKY_TD}>${esc(z.t)}</td><td class="${C.td}">${z.parts.map(p => PART_MODES.find(m => m[0] === p.mode)[1]).join('、')}</td><td class="${C.td}">${s.n}</td><td class="${C.td}">${s.pts}</td><td class="${C.td}">${u || `<span class="${C.muted}">沒有使用</span>`}</td>
-      <td class="${C.td}"><div class="flex items-center gap-1">${exIconBtn('bk-p-copy', `data-i="${i}"`, 'copy', `複製「${esc(z.t)}」`, `bk-pc-${i}`)}${exIconBtn('bk-p-del', `data-i="${i}"`, 'trash-2', `刪除「${esc(z.t)}」`, `bk-pd-${i}`)}</div></td></tr>`; }).join(''));
+      <td class="${C.td}"><div class="flex items-center gap-1">${exIconBtn('bk-p-edit', `data-i="${i}"`, 'pen-line', `編輯「${esc(z.t)}」`, `bk-pe-${i}`)}${exIconBtn('bk-p-copy', `data-i="${i}"`, 'copy', `複製「${esc(z.t)}」`, `bk-pc-${i}`)}${exIconBtn('bk-p-del', `data-i="${i}"`, 'trash-2', `刪除「${esc(z.t)}」`, `bk-pd-${i}`)}</div></td></tr>`; }).join(''));
   const tb = (id, act, icon, label, on, extra = '') => `<button type="button" id="${id}" data-act="${act}" aria-label="${label}" ${extra} class="${cx(C.tbToggle, on ? C.tbToggleOn : C.tbToggleOff)}">${ic(icon, C.i35)}<span class="${C.smInline}">${label}</span></button>`;
   /* 工具列：核心 StandardListToolbar。新增在左側第一顆，其餘動作接在後面 */
   const toolbar = `<div class="${C.toolbar}" role="toolbar" aria-label="列表工具列"><div class="${C.toolbarL}">${isQ
     ? `<button type="button" id="bk-new" data-act="exam-newq-open" aria-label="新增題目" class="${C.tbAdd}">${ic('plus', 'w-3.5 h-3.5')}<span class="${C.smInline}">新增題目</span></button>${tb('bk-imp', 'exam-imp-open', 'upload', '匯入題目')}${tb('bk-cats', 'bk-cats', 'tags', '管理分類')}${tb('bk-filters', 'bk-filters', 'sliders-horizontal', n ? `篩選（${n}）` : '篩選', BK.filters || !!n, `aria-expanded="${BK.filters}"`)}${n ? `<button type="button" id="bk-clear" data-act="bk-clear" class="${C.clearAll}">${ic('x', C.i35)}清除篩選</button>` : ''}`
-    : `<span class="text-xs text-muted-foreground">試卷的題目在課程頁「評量 › 考核」的編輯畫面修改。</span>`}</div></div>`;
+    : `<button type="button" id="bk-pnew" data-act="bk-p-edit" data-i="-1" aria-label="新增試卷" class="${C.tbAdd}">${ic('plus', 'w-3.5 h-3.5')}<span class="${C.smInline}">新增試卷</span></button><span class="text-xs text-muted-foreground">要讓學員作答，到課程頁「評量 › 考核」新增考核時選用試卷。</span>`}</div></div>`;
   const panel = isQ && BK.filters ? `<div class="mx-4 sm:mx-5"><div class="${C.filterBox} ${C.panelPad}"><div class="${cx(C.grid, C.g22)}"><div><label class="${C.fLabel}" for="bk-q">搜尋題目</label><input id="bk-q" data-bk="q" type="search" class="${C.fInput}" value="${esc(BK.q)}" placeholder="輸入題目裡的文字，按 Enter 搜尋"></div>${fsel('cat', '全部分類', Q_CATS)}${fsel('type', '全部題型', Q_TYPES)}${fsel('diff', '全部難度', Q_DIFFS)}</div></div></div>` : '';
   const pager = isQ && rows.length > BK_PER ? `<div class="flex items-center justify-between gap-2 px-4 sm:px-5 text-xs text-muted-foreground"><span>共 ${rows.length} 題，第 ${BK.page}／${pages} 頁</span><div class="flex items-center gap-2"><button type="button" id="bk-prev" data-act="bk-page" data-d="-1" class="${C.btnG}"${BK.page <= 1 ? ' disabled' : ''}>上一頁</button><button type="button" id="bk-next" data-act="bk-page" data-d="1" class="${C.btnG}"${BK.page >= pages ? ' disabled' : ''}>下一頁</button></div></div>` : '';
   $('#view').innerHTML = `<div class="h-full overflow-y-auto bg-background"><div class="${CORE.insetX} pt-4 sm:pt-6 pb-4">
@@ -1958,13 +1959,13 @@ document.addEventListener('dragstart', e => { const h = e.target.closest ? e.tar
 document.addEventListener('dragover', e => { const t = exDropOf(e); if (!t) return; e.preventDefault(); exDropClear(t); t.setAttribute('data-drop-on', ''); t.style.boxShadow = 'inset 0 3px 0 0 var(--module-primary)'; });
 document.addEventListener('drop', e => { const t = exDropOf(e), g = EX_DRAG, d = exD(); EX_DRAG = null; exDropClear(); if (!t || !d) return; e.preventDefault();
   const ok = g.kind === 'q' ? exMove(exPart(g.k).q, g.i, Number(t.dataset.i)) : exMove(d.qz.parts, d.qz.parts.findIndex(p => p.id === g.k), d.qz.parts.findIndex(p => p.id === t.dataset.k));
-  if (ok) { d.dirty = true; VIEWS.ws(CUR); } });
+  if (ok) { d.dirty = true; exR(); } });
 document.addEventListener('dragend', () => { EX_DRAG = null; exDropClear(); });
 
 Object.assign(ACT, {
   'exd-confirm-ok': () => { const fn = EXD.fn; EXD.kind = null; exDlg(); fn(); },
-  'exam-q-move': el => { const p = exPart(el.dataset.k), i = Number(el.dataset.i), d = Number(el.dataset.d); if (!exMove(p.q, i, i + d)) return; VIEWS.ws(CUR); ($(`#qmv-${p.id}-${i + d}-${d}:not(:disabled)`) || $(`#qmv-${p.id}-${i + d}-${-d}`))?.focus({ preventScroll: true }); },
-  'exam-part-move': el => { const a = exD().qz.parts, i = a.findIndex(p => p.id === el.dataset.k), d = Number(el.dataset.d); if (!exMove(a, i, i + d)) return; VIEWS.ws(CUR); ($(`#pmv-${el.dataset.k}-${d}:not(:disabled)`) || $(`#pmv-${el.dataset.k}-${-d}`))?.focus({ preventScroll: true }); },
+  'exam-q-move': el => { const p = exPart(el.dataset.k), i = Number(el.dataset.i), d = Number(el.dataset.d); if (!exMove(p.q, i, i + d)) return; exR(); ($(`#qmv-${p.id}-${i + d}-${d}:not(:disabled)`) || $(`#qmv-${p.id}-${i + d}-${-d}`))?.focus({ preventScroll: true }); },
+  'exam-part-move': el => { const a = exD().qz.parts, i = a.findIndex(p => p.id === el.dataset.k), d = Number(el.dataset.d); if (!exMove(a, i, i + d)) return; exR(); ($(`#pmv-${el.dataset.k}-${d}:not(:disabled)`) || $(`#pmv-${el.dataset.k}-${-d}`))?.focus({ preventScroll: true }); },
   'nq-add': () => { EXD.nq.opts.push(''); exDlg(); $(`#nq-o-${EXD.nq.opts.length - 1}`)?.focus(); },
   'nq-del': el => { const q = EXD.nq, i = Number(el.dataset.i); q.opts.splice(i, 1); if (Array.isArray(q.ans)) q.ans = q.ans.filter(x => x !== i).map(x => x > i ? x - 1 : x); exDlg(); ($('#nq-add') || $('#nq-o-0'))?.focus(); },
   'nq-up': el => { const i = Number(el.dataset.i); exMove(EXD.nq.opts, i, i - 1); exDlg(); ($(`#nq-up-${i - 1}:not(:disabled)`) || $(`#nq-down-${i - 1}`))?.focus(); },
@@ -2016,6 +2017,7 @@ function primaryAction(r, sub, st) {
     content: () => P('編輯內容', 'pen-line', `data-go="${builderPath(r.id)}"`),
     material: () => P('上傳教材', 'upload', 'data-act="save" data-t="教材上傳（示意）"'),
     cohorts: () => P('新增梯次', 'plus', 'id="co-open" data-act="cohort-open"'),
+    comp: () => P('新增對應', 'plus', 'id="cp-open" data-act="add-comp"'),
     exam: () => st.examEdit ? '' : P('新增考核', 'plus', 'data-act="exam-add-open"'),
   }[sub] || (() => ''))();
 }
@@ -2062,7 +2064,7 @@ Object.assign(ACT, {
   'rule-add': () => { const st = ws(CUR.id); st.rules.push({ dimension: 'department', value: '', includeChildren: false }); VIEWS.ws(CUR); const s = document.querySelectorAll('[data-rk=dimension]'); s[s.length - 1]?.focus({ preventScroll: true }); },
   'rule-del': el => { ws(CUR.id).rules.splice(+el.dataset.i, 1); VIEWS.ws(CUR); document.querySelector('[data-act=rule-add]')?.focus({ preventScroll: true }); },
   save: el => { const st = CUR.id && ws(CUR.id); if (st) { st.editing = null; VIEWS[CUR.name](CUR); } toast(`${el.dataset.t}已儲存`); },
-  'add-comp': () => { ws(CUR.id).comps.push(['新職能項目', 'L1 入門', '否']); VIEWS.ws(CUR); },
+  'add-comp': el => { Object.assign(EXD, { kind: 'comp', pi: null, opener: (el && el.id) || 'cp-open' }); exDlg(); $('#cp-item')?.focus(); },
   'cohort-open': el => { Object.assign(EXD, { kind: 'cohort', ci: null, opener: (el && el.id) || 'co-open' }); exDlg(); $('#co-name')?.focus(); },
   'cohort-edit': el => { Object.assign(EXD, { kind: 'cohort', ci: Number(el.dataset.i), opener: el.id }); exDlg(); $('#co-name')?.focus(); },
   'cohort-close': () => { ws(CUR.id).cohortOpen = false; VIEWS.ws(CUR); },
@@ -2090,6 +2092,70 @@ function exdNotice() { const n = EXD.ni == null ? null : ws(CUR.id).notices[EXD.
     `<div class="${C.grid}"><div><label class="${C.fLabel}" for="nt-title">標題<span class="${C.fReq}">*</span></label><input id="nt-title" class="${C.fInput}" placeholder="例：第二梯次上課地點異動" value="${n ? esc(n[0]) : ''}"></div><div><label class="${C.fLabel}" for="nt-body">內容</label><textarea id="nt-body" rows="4" class="${C.fTextarea}">${n ? esc(n[2]) : ''}</textarea></div></div>`,
     `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="notice-add" class="${C.btnP}">${n ? '儲存' : '發布'}</button>`, 'max-w-lg'); }
 ['wtab', 'wsub', 'jump', 'edit', 'edit-cancel', 'notice-add', 'aud', 'save', 'add-comp', 'cohort-open', 'cohort-close', 'cohort-add', 'publish', 'learn-start'].forEach(a => NO_RENDER.add(a));
+
+/* ══ 2026-12-04 T16：對應職能、題庫的試卷、點名的場次可以編輯（新增與編輯共用同一個畫面）══ */
+const CO_MANAGE = 'training.cohort.manage';   // 場次的新增與編輯：正式程式 save_cohort_session 用的權限碼
+const COMP_ITEMS = ['堆高機操作', '職業安全衛生', '危害通識', '急救處理', '品質檢驗'], COMP_LEVELS = ['L1 入門', 'L2 可獨立作業', 'L3 熟練', 'L4 可指導他人', 'L5 專家'];   // 示意資料
+const exWarn = html => `<div role="note" class="flex flex-wrap items-start gap-2 rounded-lg bg-warning-light p-3 text-sm text-warning-on-surface">${ic('alert-triangle', C.i4 + ' shrink-0 mt-0.5')}<span class="flex-1" style="min-width:12rem">${html}</span></div>`;
+const exFoot = (act, label) => `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="${act}" class="${C.btnP}">${label}</button>`;
+/* 對應職能：核心 Dialog。欄位照正式程式 CourseCompetencyMappingSection（職能項目、授予等級、需術科通過） */
+function exdComp() { const st = ws(CUR.id), c = EXD.pi == null ? null : st.comps[EXD.pi], taken = st.comps.filter((x, i) => i !== EXD.pi).map(x => x[0]), items = [...new Set([...(c ? [c[0]] : []), ...COMP_ITEMS])].filter(x => !taken.includes(x)),
+    opt = (a, cur) => a.map(x => `<option${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  return exDlgShell(c ? '編輯對應職能' : '新增對應職能', '學員完課後，會自動取得這個職能等級。',
+    `<div class="${C.grid}"><div><label class="${C.fLabel}" for="cp-item">職能項目<span class="${C.fReq}">*</span></label><select id="cp-item" class="${C.fInput}"><option value="">請選擇</option>${opt(items, c && c[0])}</select><p class="${C.fHelp}">${items.length ? '已經對應到這門課的職能項目不會出現在選單裡。' : '所有職能項目都已經對應到這門課。'}</p></div>
+      <div><label class="${C.fLabel}" for="cp-level">授予等級</label><select id="cp-level" class="${C.fInput}">${opt(COMP_LEVELS, c ? c[1] : COMP_LEVELS[0])}</select></div>
+      <label class="${C.fCheckLabel}"><input type="checkbox" id="cp-prac" ${c && c[2] === '是' ? 'checked' : ''} class="${C.fCheck}"><span class="${C.fCheckText}">需術科通過才授予</span></label></div>`,
+    exFoot('comp-ok', c ? '儲存' : '新增'), 'max-w-lg'); }
+/* 點名的場次：核心 Dialog。欄位照正式程式 CohortSessionFormDialog（日期、開始、結束、名稱） */
+function exdAttSes() { const a = attOf(CUR.id, CUR.ck), s = EXD.si == null ? null : a.sessions[EXD.si], n = s ? Object.values(a.rec[EXD.si]).filter(x => x.in || x.leave).length : 0, v = x => esc(x || ''),
+    f = (id, label, input, req) => `<div><label class="${C.fLabel}" for="${id}">${label}${req ? `<span class="${C.fReq}">*</span>` : ''}</label>${input}</div>`;
+  return exDlgShell(s ? `編輯場次：第 ${EXD.si + 1} 場` : '新增場次', '日期與時間用來判斷遲到、早退與實得時數。',
+    `${n ? exWarn(`這一場已經有 ${n} 筆點名紀錄。改時間後，遲到、早退與實得時數會照新的時間重新計算。`) : ''}
+     <div class="${cx(C.grid, C.g22)}">${f('as-d', '日期', `<input id="as-d" type="date" class="${C.fInput}" value="${v(s && s.d)}">`, 1)}${f('as-title', '場次名稱', `<input id="as-title" class="${C.fInput}" placeholder="例：實作演練（選填）" value="${v(s && s.title)}">`)}${f('as-from', '開始時間', `<input id="as-from" type="time" class="${C.fInput}" value="${v(s && s.from)}">`, 1)}${f('as-to', '結束時間', `<input id="as-to" type="time" class="${C.fInput}" value="${v(s && s.to)}">`, 1)}</div>`,
+    exFoot('att-ses-ok', s ? '儲存' : '新增場次'), 'max-w-lg'); }
+/* 題庫的試卷：整頁編輯畫面（欄位多，不用視窗）。大題、選題、試抽都重用課程考核編輯畫面的同一套元件與動作 */
+function bkPaperView() { const d = BK.edit, q = d.qz, isNew = d.i < 0, u = isNew ? 0 : zUsed(QUIZ_BANK[d.i]);
+  $('#view').innerHTML = `<div class="h-full overflow-y-auto bg-background"><div class="px-3 py-4 sm:p-6 pb-16"><div class="${CORE.stack}">
+    <div><button type="button" id="bk-pe-back" data-act="bk-p-close" class="${C.fhBack.replace('mb-4', '')}">${ic('arrow-left', C.i4)}返回試卷清單</button></div>
+    <div class="flex flex-wrap items-center gap-2"><h1 class="${C.h2}">${isNew ? '新增試卷' : `編輯試卷：${esc(d.name0)}`}</h1>${note('題庫-2', '試卷可以直接在題庫新增與編輯，不用先進課程。畫面和課程考核編輯裡的「試卷與題目」是同一套。及格分數、作答次數、作答規則屬於各課的考核，不在這裡設定')}</div>
+    <section class="${C.card} ${CORE.cardPad} space-y-4">
+      <div class="${cx(C.grid, C.g22)}"><div><label class="${C.fLabel}" for="ex-qtitle">試卷標題<span class="${C.fReq}">*</span></label><input id="ex-qtitle" data-qz="t" class="${C.fInput}" value="${esc(q.t)}" placeholder="例：堆高機安全規範測驗"></div></div>
+      ${u ? `<div role="note" class="flex flex-wrap items-start gap-2 rounded-lg bg-warning-light p-3 text-sm text-warning-on-surface">${ic('alert-triangle', C.i4 + ' shrink-0 mt-0.5')}<span class="flex-1" style="min-width:12rem">這份試卷用在 ${u} 項考核。在這裡改題目，那些課會一起變；各課的基本設定與作答規則不受影響。</span><button type="button" id="bk-p-fork" data-act="bk-p-fork" class="${C.btnO}">${ic('copy', C.i4)}複製成新試卷再改</button></div>` : ''}
+      <div class="flex flex-wrap items-center gap-3"><p class="text-sm font-medium text-foreground">題目</p><div class="${C.toolbarL}" role="toolbar" aria-label="題目工具列"><button type="button" id="ex-newq" data-act="exam-newq-open" class="${C.tbAdd}">${ic('plus', 'w-3.5 h-3.5')}新增題目</button><button type="button" id="ex-imp" data-act="exam-imp-open" class="${cx(C.tbToggle, C.tbToggleOff)}">${ic('upload', C.i35)}匯入題目</button></div></div>
+      <div class="space-y-3">${q.parts.map(p => partCard(d, p)).join('')}</div>
+      <button type="button" id="bk-part-add" data-act="exam-part-add" class="${C.btnO}">${ic('plus', C.i4)}新增大題</button>
+      <div class="flex flex-wrap items-center gap-3 rounded-lg bg-muted p-3"><p id="ex-sum" class="flex-1 text-sm text-foreground" style="min-width:12rem" aria-live="polite">${quizSum(d)}</p><button type="button" id="ex-sample" data-act="exam-sample-open" class="${C.btnO}">${ic('eye', C.i4)}試抽一份看看</button></div>
+    </section>
+    <div class="flex flex-wrap items-center justify-end gap-3"><button type="button" id="bk-p-cancel" data-act="bk-p-close" class="${C.btnS}">取消</button><button type="button" id="bk-p-save" data-act="bk-p-save" class="${C.btnP}">${isNew ? '建立試卷' : '儲存試卷'}</button></div>
+  </div></div></div>`; }
+Object.assign(ACT, {
+  'comp-edit': el => { Object.assign(EXD, { kind: 'comp', pi: Number(el.dataset.i), opener: el.id }); exDlg(); $('#cp-item')?.focus(); },
+  'comp-ok': () => { const st = ws(CUR.id), i = EXD.pi, v = $('#cp-item').value; if (!v) { toast('請選擇職能項目'); $('#cp-item').focus(); return; }
+    const row = [v, $('#cp-level').value, $('#cp-prac').checked ? '是' : '否']; if (i == null) st.comps.push(row); else st.comps[i] = row;
+    const o = EXD.opener; EXD.kind = null; exDlg(); VIEWS[CUR.name](CUR); document.getElementById(o)?.focus({ preventScroll: true }); toast(i == null ? '已新增對應職能' : '對應職能已更新'); },
+  'comp-del': el => { const st = ws(CUR.id), i = Number(el.dataset.i); exConfirm({ title: `移除「${esc(st.comps[i][0])}」的對應？`, desc: '移除後，學員完課不會再取得這個職能等級。', ok: '移除', danger: true, opener: el.id, fn: () => { st.comps.splice(i, 1); VIEWS[CUR.name](CUR); toast('已移除對應職能'); $('#cp-open')?.focus({ preventScroll: true }); } }); },
+  'att-ses': el => { Object.assign(EXD, { kind: 'attses', si: el.dataset.k === 'edit' ? AU.si : null, opener: el.id }); exDlg(); $('#as-d')?.focus(); },
+  'att-ses-ok': () => { const a = attOf(CUR.id, CUR.ck), i = EXD.si, d = $('#as-d').value, from = $('#as-from').value, to = $('#as-to').value, title = ($('#as-title').value || '').trim(), bad = (msg, sel) => { toast(msg); $(sel)?.focus(); };
+    if (!d) return bad('請選擇日期', '#as-d'); if (!from) return bad('請填開始時間', '#as-from'); if (!to) return bad('請填結束時間', '#as-to'); if (to <= from) return bad('結束時間要晚於開始時間', '#as-to');
+    if (a.sessions.some((x, j) => j !== i && x.d === d && x.from < to && from < x.to)) return bad('這個時間和同一天的其他場次重疊', '#as-from');
+    const s = i == null ? { closed: false, qr: null } : a.sessions[i]; Object.assign(s, { d, from, to, title }); if (i == null) { a.sessions.push(s); a.rec.push({}); }
+    const z = a.sessions.map((x, j) => [x, a.rec[j]]).sort((x, y) => (x[0].d + x[0].from).localeCompare(y[0].d + y[0].from)); a.sessions = z.map(x => x[0]); a.rec = z.map(x => x[1]);   // 場次照日期時間排，紀錄跟著走
+    Object.assign(AU, { si: a.sessions.indexOf(s), sel: new Set(), status: '' });
+    const o = EXD.opener; EXD.kind = null; exDlg(); VIEWS.att(CUR); document.getElementById(o)?.focus({ preventScroll: true }); toast(i == null ? '場次已新增' : '場次已更新'); },
+  'bk-p-edit': el => { const i = Number(el.dataset.i); BK.edit = i < 0 ? { i: -1, name0: '', qz: newQuiz(''), dirty: false } : { i, name0: QUIZ_BANK[i].t, qz: structuredClone(QUIZ_BANK[i]), dirty: false };
+    KEEP_SCROLL = false; VIEWS.bank(CUR); KEEP_SCROLL = true; $('#ex-qtitle')?.focus({ preventScroll: true }); },
+  'bk-p-close': el => exGuard(() => { BK.edit = null; BK.tab = 'p'; KEEP_SCROLL = false; VIEWS.bank(CUR); KEEP_SCROLL = true; }, el),
+  'bk-p-fork': () => { const d = BK.edit; let t = d.qz.t + '（複本）'; while (quizOf(t)) t += '（複本）'; Object.assign(d.qz, { t, used: 0 }); Object.assign(d, { i: -1, name0: '', dirty: true }); VIEWS.bank(CUR); $('#ex-qtitle')?.focus({ preventScroll: true }); toast('已複製成新試卷，改題目不會影響用到原試卷的課'); },
+  'bk-p-save': () => { const d = BK.edit, q = d.qz, bad = (msg, sel) => { toast(msg); const n = $(sel); if (n) { n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); } };
+    q.t = (q.t || '').trim(); if (!q.t) return bad('請填試卷標題', '#ex-qtitle');
+    if (QUIZ_BANK.some((z, i) => z.t === q.t && i !== d.i)) return bad('已經有同名的試卷，請改試卷標題', '#ex-qtitle');
+    if (!q.parts.length) return bad('試卷至少要有一個大題', '#bk-part-add');
+    const over = q.parts.find(p => p.mode === 'draw' && (Number(p.n) || 0) > partPool(p).length); if (over) return bad(`「${over.name}」要抽的題數超過符合條件的題數`, `#pf-n-${over.id}`);
+    const noCat = q.parts.find(p => p.mode === 'all' && !p.cat); if (noCat) return bad(`「${noCat.name}」還沒有選分類`, `#pf-cat-${noCat.id}`);
+    const isNew = d.i < 0, i = isNew ? QUIZ_BANK.length : d.i, old = isNew ? null : QUIZ_BANK[i].t; QUIZ_BANK[i] = q;
+    if (old && old !== q.t) Object.values(WS).forEach(st => (st.exams || []).forEach(e => { if (e.quiz === old) e.quiz = q.t; }));   // 改標題：用到這份試卷的考核跟著改
+    BK.edit = null; BK.tab = 'p'; KEEP_SCROLL = false; VIEWS.bank(CUR); KEEP_SCROLL = true; toast(isNew ? '試卷已建立' : '試卷已儲存'); $(`#bk-pe-${i}`)?.focus({ preventScroll: true }); },
+});
 
 /* ══ 4. 內容編輯器（方案 A＋U1–U7）══ */
 const PALETTE = [['文字與結構', ['圖文內容', '重點提示框', '引言', '分隔線', '摺疊問答']], ['媒體', ['圖片', '照片庫', '影片上傳', '音訊', 'YouTube 影片', '檔案']], ['互動與進階', ['學員簡介牆', '課堂表單', '測驗', '作業', '連結按鈕', '外部嵌入']]];
@@ -2763,7 +2829,7 @@ function attTotal(a, name) { const cs = a.sessions.map((s, i) => [s, i]).filter(
   return { n: cs.length, rate: cs.length ? Math.round(ok / cs.length * 100) : null, hrs, all }; }
 const attBadge = st => `<span class="${ATT_ST[st][1]}">${ATT_ST[st][0]}</span>`;
 const attWhen = (t, by) => t ? `${t}<span class="text-xs text-muted-foreground">・${ATT_BY[by] || ''}</span>` : '—';
-const attSesText = (s, i) => `第 ${i + 1} 場・${s.d} ${s.from}–${s.to}`;
+const attSesText = (s, i) => `第 ${i + 1} 場・${s.d} ${s.from}–${s.to}${s.title ? '・' + esc(s.title) : ''}`;
 const attRows = a => { const s = a.sessions[AU.si], rec = a.rec[AU.si]; return a.roster.map((p, i) => { const x = rec[p.name] || {}; return { p, i, x, st: attStatus(a, s, x) }; }); };
 const attRec = (a, si, name) => (a.rec[si][name] ||= {});
 const tbBtn = (id, act, icon, label, on, extra = '') => `<button type="button" id="${id}" data-act="${act}" aria-label="${label}" ${extra} class="${cx(C.tbToggle, on ? C.tbToggleOn : C.tbToggleOff)}">${ic(icon, C.i35)}<span class="${C.smInline}">${label}</span></button>`;
@@ -2792,7 +2858,7 @@ VIEWS.att = cur => {
   const n = AU.sel.size;
   /* 工具列：核心 StandardListToolbar。主要動作（開始簽到）在左側第一顆，簽退用同一種按鈕接在後面 */
   const toolbar = `<div class="${C.toolbar}" role="toolbar" aria-label="列表工具列"><div class="${C.toolbarL}">
-      ${ses ? `<label class="sr-only" for="att-si">場次</label><select id="att-si" data-att="si" class="${C.tbSelect}">${a.sessions.map((x, i) => `<option value="${i}"${i === AU.si ? ' selected' : ''}>${attSesText(x, i)}${x.closed ? '（已結束）' : ''}</option>`).join('')}</select>` : ''}
+      ${ses ? `<label class="sr-only" for="att-si">場次</label><select id="att-si" data-att="si" class="${C.tbSelect}">${a.sessions.map((x, i) => `<option value="${i}"${i === AU.si ? ' selected' : ''}>${attSesText(x, i)}${x.closed ? '（已結束）' : ''}</option>`).join('')}</select>${can(CO_MANAGE) ? `${tbBtn('att-ses-edit', 'att-ses', 'pen-line', '編輯場次', false, 'data-k="edit"')}${tbBtn('att-ses-new', 'att-ses', 'plus', '新增場次', false, 'data-k="new"')}` : ''}` : ''}
       ${ses && mng && !s.closed ? `${a.rule.qr ? `<button type="button" id="att-qr-in" data-act="att-qr" data-k="in" aria-label="${s.qr === 'in' ? '顯示簽到 QR' : '開始簽到'}" class="${C.tbAdd}">${ic('qr-code', 'w-3.5 h-3.5')}<span class="${C.smInline}">${s.qr === 'in' ? '顯示簽到 QR' : '開始簽到'}</span></button>${a.rule.out ? tbBtn('att-qr-out', 'att-qr', 'log-out', s.qr === 'out' ? '顯示簽退 QR' : '開始簽退', s.qr === 'out', 'data-k="out"') : ''}` : ''}${tbBtn('att-close', 'att-close', 'check', '結束這一場')}` : ''}
       ${ses && s.closed ? `<span class="${C.badgeDraft}">這一場已結束</span>` : ''}
       ${ses && mng && n ? `<span class="text-xs text-muted-foreground">已選 ${n} 人</span>${a.rule.manual ? tbBtn('att-bulk-in', 'att-bulk', 'log-in', '補登簽到', false, 'data-k="in"') : ''}${a.rule.manual && a.rule.out ? tbBtn('att-bulk-out', 'att-bulk', 'log-out', '補登簽退', false, 'data-k="out"') : ''}${a.rule.leave ? tbBtn('att-bulk-leave', 'att-bulk', 'calendar-days', '標記請假', false, 'data-k="leave"') : ''}` : ''}
