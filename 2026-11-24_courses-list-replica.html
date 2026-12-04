@@ -992,7 +992,7 @@ const badge = live => live ? `<span class="${C.badgeLive}">已上架</span>` : `
 /* ── 每門課的狀態（示意）── */
 const WS = {};
 const ws = id => (WS[id] ||= {
-  tab: 'overview', sub: {}, editing: null, rules: id === 'C-2026-0004' ? [{ dimension: 'employee_group', value: 'G-FORK', includeChildren: false }] : [], notices: id === 'C-2026-0004' ? [['12/02 梯次集合地點：一廠 B 區', '11/20', '請提早 10 分鐘到場，著安全鞋。']] : [], cohorts: id === 'C-2026-0004' ? [['2026 第 4 季', '實體', '12/02 – 12/03', '18 / 30']] : [],
+  tab: 'overview', sub: {}, editing: null, rules: id === 'C-2026-0004' ? [{ dimension: 'employee_group', value: 'G-FORK', includeChildren: false }] : [], notices: id === 'C-2026-0004' ? [['12/02 梯次集合地點：一廠 B 區', '11/20', '請提早 10 分鐘到場，著安全鞋。']] : [], cohorts: id === 'C-2026-0004' ? [['2026 第 4 季', '實體', '12/02 – 12/03', '18 / 30', { code: 'CO-2026-0004-01', from: '2026-12-02', to: '2026-12-03', cap: 30 }]] : [],
   comps: id === 'C-2026-0004' ? [['堆高機操作', 'L2 可獨立作業', '是']] : [], audience: id === 'C-2026-0004' ? 'audience' : 'company',
   units: (ROWS.find(r => r.id === id) || {}).enrollmentCount ? [{ id: 'u1', topic: 0, title: '作業前檢查', saved: true, blocks: ['圖文內容', '影片上傳'] }, { id: 'u2', topic: 0, title: '行駛與堆疊安全', saved: true, blocks: ['圖文內容'] }] : [],
   topics: (ROWS.find(r => r.id === id) || {}).enrollmentCount ? ['第一章 安全基礎'] : [],
@@ -1314,7 +1314,7 @@ function masterPanel(r, st) {
   return `<section class="${C.card} p-4 sm:p-6"><div class="flex items-center gap-2 mb-4"><h2 class="${C.h2}">課程主檔</h2>${note('§5.6', '原「設定›課程主檔」搬到總覽；平常唯讀，按頁首「編輯課程主檔」才切成表單')}</div><dl class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">${v.map(([k, x]) => dlRow(k, esc(x))).join('')}</dl></section>`;
 }
 function noticePanel(r, st) {
-  const list = st.notices.length ? `<ul class="divide-y divide-border">${st.notices.map(([t, d, b]) => `<li class="py-3"><div class="flex items-center gap-2">${ic('pin', 'w-4 h-4 text-muted-foreground')}<span class="font-medium text-foreground">${esc(t)}</span><span class="${C.muted}">${d}</span></div><p class="${C.muted} mt-1">${esc(b)}</p></li>`).join('')}</ul>`
+  const list = st.notices.length ? `<ul class="divide-y divide-border">${st.notices.map(([t, d, b], i) => `<li class="py-3"><div class="flex items-center gap-2">${ic('pin', 'w-4 h-4 text-muted-foreground')}<span class="font-medium text-foreground">${esc(t)}</span><span class="${C.muted}">${d}</span>${canEdit() ? `<span class="ml-auto shrink-0">${exIconBtn('notice-edit', `data-i="${i}"`, 'pen-line', `編輯「${esc(t)}」`, `nt-e-${i}`)}</span>` : ''}</div><p class="${C.muted} mt-1">${esc(b)}</p></li>`).join('')}</ul>`
     : `<div class="${C.empty}"><div class="${C.emptyIcon}">${ic('megaphone')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">目前沒有公告</p><p class="${C.muted}">${canEdit() ? '按上方工具列的「發布公告」通知所有學員。' : '講師發布公告後會顯示在這裡。'}</p></div></div>`;
   const form = '';   // 發布公告改成視窗（exdNotice），不再展開在清單上方
   return `<section class="${C.card} p-4 sm:p-6 space-y-4"><div class="flex items-center gap-2"><h2 class="${C.h2}">公告</h2>${note('§5.5', '公告＝課程討論的置頂主題（CourseAnnouncementsTab），與課程介紹是不同內容；發布需 training.discussion.moderate')}</div>${form}${list}</section>`;
@@ -1433,13 +1433,13 @@ function cohortsPanel(r, st) {
   const mgr = canEdit();   // 學員名單與進度是管理端資料；學員只看得到梯次清單，不能展開
   const avg = rows => rows.length ? Math.round(rows.reduce((s, x) => s + x[3], 0) / rows.length) + '%' : '—';
   const done = rows => rows.length ? `${rows.filter(x => x[3] >= 100).length} / ${rows.length}` : '—';
-  const groups = st.cohorts.map((c, i) => ({ key: 'c' + i, cells: c, rows: i === 0 && r.id === 'C-2026-0004' ? SAMPLE_LEARNERS : [] }));
+  const groups = st.cohorts.map((c, i) => ({ key: 'c' + i, i, cells: c, rows: i === 0 && r.id === 'C-2026-0004' ? SAMPLE_LEARNERS : [] }));
   if (mgr && st.free.length) groups.push({ key: 'free', cells: ['未分梯次', '—', '—', `${st.free.length} 人`], rows: st.free, free: true });
-  const heads = mgr ? ['梯次', '授課方式', '期間', '名額', '平均進度', '已完成'] : ['梯次', '授課方式', '期間', '名額'];
+  const heads = mgr ? ['梯次', '授課方式', '期間', '名額', '平均進度', '已完成', '操作'] : ['梯次', '授課方式', '期間', '名額'];
   const body = groups.map(g => {
     const open = !!st.coOpen[g.key];
-    return `<tr class="bg-card"><td class="${C.td}">${mgr ? expandBtn('co-toggle', g.key, open, g.cells[0], '學員與進度') : esc(g.cells[0])}${g.free ? ` <span class="${C.badgeOpt}">自助報名或指派時沒選梯次</span>` : ''}</td>${g.cells.slice(1).map(x => `<td class="${C.td}">${esc(x)}</td>`).join('')}${mgr ? `<td class="${C.td}">${avg(g.rows)}</td><td class="${C.td}">${done(g.rows)}</td>` : ''}</tr>
-      ${mgr && open ? `<tr id="co-toggle-${g.key}" class="bg-background"><td colspan="6" class="p-4"><div class="space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><p class="text-sm font-medium text-foreground">學員與進度（${g.rows.length} 人，示意資料）</p>${g.free ? '' : `<div class="flex items-center gap-2">${can(ATT_VIEW) ? `<button type="button" id="att-open-${g.key}" data-go="${attPath(r.id, g.key)}" class="${C.btnO}">${ic('user-check', C.i4)}點名</button>` : ''}<button type="button" data-act="save" data-t="加入學員（示意）" class="${C.btnO}">${ic('users', C.i4)}加入學員</button></div>`}</div>${learnersTable(g.rows, g.key, st)}</div></td></tr>` : ''}`;
+    return `<tr class="bg-card"><td class="${C.td}">${mgr ? expandBtn('co-toggle', g.key, open, g.cells[0], '學員與進度') : esc(g.cells[0])}${g.free ? ` <span class="${C.badgeOpt}">自助報名或指派時沒選梯次</span>` : ''}</td>${g.cells.slice(1, 4).map(x => `<td class="${C.td}">${esc(x)}</td>`).join('')}${mgr ? `<td class="${C.td}">${avg(g.rows)}</td><td class="${C.td}">${done(g.rows)}</td><td class="${C.td}">${g.free ? '' : exIconBtn('cohort-edit', `data-i="${g.i}"`, 'pen-line', `編輯「${esc(g.cells[0])}」`, `co-e-${g.i}`)}</td>` : ''}</tr>
+      ${mgr && open ? `<tr id="co-toggle-${g.key}" class="bg-background"><td colspan="7" class="p-4"><div class="space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><p class="text-sm font-medium text-foreground">學員與進度（${g.rows.length} 人，示意資料）</p>${g.free ? '' : `<div class="flex items-center gap-2">${can(ATT_VIEW) ? `<button type="button" id="att-open-${g.key}" data-go="${attPath(r.id, g.key)}" class="${C.btnO}">${ic('user-check', C.i4)}點名</button>` : ''}<button type="button" data-act="save" data-t="加入學員（示意）" class="${C.btnO}">${ic('users', C.i4)}加入學員</button></div>`}</div>${learnersTable(g.rows, g.key, st)}</div></td></tr>` : ''}`;
   }).join('');
   return `<section class="${C.card} p-4 sm:p-6 space-y-4">
     <div class="flex flex-wrap items-center gap-2"><h2 class="${C.h2}">梯次</h2>${note('D4', '梯次可直接在課程裡新增，課程預先帶入並鎖定；新增鈕在頁首')}${note('§5.19', '原「梯次」「學員」「進度」三個次分頁併成這一個：點梯次展開看學員與進度，再點學員看單元明細。沒有分梯次的學員列在「未分梯次」。')}</div>
@@ -2054,18 +2054,23 @@ Object.assign(ACT, {
   jump: el => { const st = ws(CUR.id); st.tab = el.dataset.t; st.sub[el.dataset.t] = el.dataset.s; st.editing = null; KEEP_SCROLL = false; VIEWS.ws(CUR); KEEP_SCROLL = true; if (el.dataset.open) setTimeout(() => ACT['cohort-open']($('#co-open') || {}), 0); document.querySelector('[data-act=wsub][aria-selected=true]')?.focus({ preventScroll: true }); },
   edit: el => { ws(CUR.id).editing = el.dataset.k; VIEWS.ws(CUR); setTimeout(() => { const f = $('#view section input, #view section textarea'); f && f.focus({ preventScroll: true }); }, 0); },
   'edit-cancel': () => { ws(CUR.id).editing = null; VIEWS.ws(CUR); },
-  'notice-open': el => { Object.assign(EXD, { kind: 'notice', opener: el.id || 'nt-open' }); exDlg(); $('#nt-title')?.focus(); },
-  'notice-add': () => { const st = ws(CUR.id), t = ($('#nt-title').value || '').trim(); if (!t) { toast('請填公告標題'); $('#nt-title').focus({ preventScroll: true }); return; } st.notices.unshift([t, '剛剛', ($('#nt-body').value || '').trim()]); const o = EXD.opener; EXD.kind = null; exDlg(); VIEWS.ws(CUR); document.getElementById(o)?.focus({ preventScroll: true }); toast('公告已發布'); },
+  'notice-open': el => { Object.assign(EXD, { kind: 'notice', ni: null, opener: el.id || 'nt-open' }); exDlg(); $('#nt-title')?.focus(); },
+  'notice-edit': el => { Object.assign(EXD, { kind: 'notice', ni: Number(el.dataset.i), opener: el.id }); exDlg(); $('#nt-title')?.focus(); },
+  'notice-add': () => { const st = ws(CUR.id), t = ($('#nt-title').value || '').trim(), b = ($('#nt-body').value || '').trim(), i = EXD.ni; if (!t) { toast('請填公告標題'); $('#nt-title').focus({ preventScroll: true }); return; }
+    if (i == null) st.notices.unshift([t, '剛剛', b]); else st.notices[i] = [t, st.notices[i][1], b]; const o = EXD.opener; EXD.kind = null; exDlg(); VIEWS.ws(CUR); document.getElementById(o)?.focus({ preventScroll: true }); toast(i == null ? '公告已發布' : '公告已更新'); },
   aud: el => { ws(CUR.id).audience = el.dataset.k; VIEWS.ws(CUR); },
   'rule-add': () => { const st = ws(CUR.id); st.rules.push({ dimension: 'department', value: '', includeChildren: false }); VIEWS.ws(CUR); const s = document.querySelectorAll('[data-rk=dimension]'); s[s.length - 1]?.focus({ preventScroll: true }); },
   'rule-del': el => { ws(CUR.id).rules.splice(+el.dataset.i, 1); VIEWS.ws(CUR); document.querySelector('[data-act=rule-add]')?.focus({ preventScroll: true }); },
   save: el => { const st = CUR.id && ws(CUR.id); if (st) { st.editing = null; VIEWS[CUR.name](CUR); } toast(`${el.dataset.t}已儲存`); },
   'add-comp': () => { ws(CUR.id).comps.push(['新職能項目', 'L1 入門', '否']); VIEWS.ws(CUR); },
-  'cohort-open': el => { Object.assign(EXD, { kind: 'cohort', opener: (el && el.id) || 'co-open' }); exDlg(); $('#co-name')?.focus(); },
+  'cohort-open': el => { Object.assign(EXD, { kind: 'cohort', ci: null, opener: (el && el.id) || 'co-open' }); exDlg(); $('#co-name')?.focus(); },
+  'cohort-edit': el => { Object.assign(EXD, { kind: 'cohort', ci: Number(el.dataset.i), opener: el.id }); exDlg(); $('#co-name')?.focus(); },
   'cohort-close': () => { ws(CUR.id).cohortOpen = false; VIEWS.ws(CUR); },
-  'cohort-add': () => { const st = ws(CUR.id), n = ($('#co-name').value || '').trim(); if (!n) { toast('請填梯次名稱'); $('#co-name').focus({ preventScroll: true }); return; }
+  'cohort-add': () => { const st = ws(CUR.id), n = ($('#co-name').value || '').trim(), i = EXD.ci, old = i == null ? null : st.cohorts[i], had = old ? Number(String(old[3]).split('/')[0]) || 0 : 0; if (!n) { toast('請填梯次名稱'); $('#co-name').focus({ preventScroll: true }); return; }
     const a = $('#co-from').value, b = $('#co-to').value; if (a && b && b < a) { toast('結束日期要晚於開始日期'); $('#co-to').focus({ preventScroll: true }); return; }
-    st.cohorts.push([n, ($('#co-mode').value || '').trim() || '實體', a ? `${a}${b ? ' ～ ' + b : ' 起'}` : '未排定', `0 / ${Math.max(1, Number($('#co-cap').value) || 30)}`]); const o = EXD.opener; EXD.kind = null; exDlg(); VIEWS[CUR.name](CUR); document.getElementById(o)?.focus({ preventScroll: true }); toast('梯次已建立'); },
+    const cap = Math.max(1, Number($('#co-cap').value) || 30); if (cap < had) { toast(`名額上限不能小於已報名的 ${had} 人`); $('#co-cap').focus({ preventScroll: true }); return; }
+    const row = [n, ($('#co-mode').value || '').trim() || '實體', coPeriod(a, b), `${had} / ${cap}`, { code: ($('#co-code').value || '').trim(), from: a, to: b, cap }];
+    if (old) st.cohorts[i] = row; else st.cohorts.push(row); const o = EXD.opener; EXD.kind = null; exDlg(); VIEWS[CUR.name](CUR); document.getElementById(o)?.focus({ preventScroll: true }); toast(old ? '梯次已更新' : '梯次已建立'); },
   publish: el => { const r = course(el.dataset.id); r.isPublished = r.isPublished ? 0 : 1; toast(r.isPublished ? '課程已上架' : '課程已下架'); VIEWS[CUR.name](CUR); },
   'learn-start': el => toast(`進入「${course(el.dataset.id).courseName}」的學習畫面：不在本原型範圍`),
 });
@@ -2074,13 +2079,16 @@ document.addEventListener('change', e => { const d = e.target.dataset; if (!d ||
   VIEWS.ws(CUR); document.querySelector(`[data-rule="${d.rule}"][data-rk="${d.rk}"]`)?.focus({ preventScroll: true }); });
 ['rule-add', 'rule-del'].forEach(a => NO_RENDER.add(a));
 /* 新增梯次、發布公告：核心 Dialog（正式程式的新增梯次是 CohortFormDialog，寬度 sm:max-w-lg）。按鈕在工具列，視窗開在畫面中央，表格再長位置都一樣 */
-function exdCohort() { const name = (ROWS.find(r => r.id === CUR.id) || {}).courseName || '', f = (id, label, input, req) => `<div><label class="${C.fLabel}" for="${id}">${label}${req ? `<span class="${C.fReq}">*</span>` : ''}</label>${input}</div>`;
-  return exDlgShell('新增梯次', `課程：${esc(name)}（已鎖定）`,
-    `<div class="${cx(C.grid, C.g22)}">${f('co-name', '梯次名稱', `<input id="co-name" class="${C.fInput}" placeholder="例：2027 第 1 季">`, 1)}${f('co-code', '梯次代碼', `<input id="co-code" class="${C.fInput}" placeholder="留空自動產生">`)}${f('co-from', '開始日期', `<input id="co-from" type="date" class="${C.fInput}">`)}${f('co-to', '結束日期', `<input id="co-to" type="date" class="${C.fInput}">`)}${f('co-cap', '名額上限', `<input id="co-cap" type="number" min="1" class="${C.fInput}" placeholder="例：30">`)}${f('co-mode', '授課方式', `<input id="co-mode" class="${C.fInput}" value="實體">`)}</div>`,
-    `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="cohort-add" class="${C.btnP}">建立梯次</button>`, 'max-w-lg'); }
-function exdNotice() { return exDlgShell('發布公告', '發布後所有學員都看得到，並會收到通知。',
-    `<div class="${C.grid}"><div><label class="${C.fLabel}" for="nt-title">標題<span class="${C.fReq}">*</span></label><input id="nt-title" class="${C.fInput}" placeholder="例：第二梯次上課地點異動"></div><div><label class="${C.fLabel}" for="nt-body">內容</label><textarea id="nt-body" rows="4" class="${C.fTextarea}"></textarea></div></div>`,
-    `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="notice-add" class="${C.btnP}">發布</button>`, 'max-w-lg'); }
+const coPeriod = (a, b) => { const f = d => (d.slice(0, 4) === PROTO_NOW.slice(0, 4) ? '' : d.slice(0, 4) + '/') + d.slice(5).replace('-', '/'); return a ? (b ? `${f(a)} – ${f(b)}` : `${f(a)} 起`) : '未排定'; };
+function exdCohort() { const name = (ROWS.find(r => r.id === CUR.id) || {}).courseName || '', c = EXD.ci == null ? null : ws(CUR.id).cohorts[EXD.ci], m = (c && c[4]) || {}, v = x => esc(x == null ? '' : String(x)),
+    f = (id, label, input, req) => `<div><label class="${C.fLabel}" for="${id}">${label}${req ? `<span class="${C.fReq}">*</span>` : ''}</label>${input}</div>`;
+  return exDlgShell(c ? '編輯梯次' : '新增梯次', `課程：${esc(name)}（已鎖定）`,
+    `<div class="${cx(C.grid, C.g22)}">${f('co-name', '梯次名稱', `<input id="co-name" class="${C.fInput}" placeholder="例：2027 第 1 季" value="${v(c && c[0])}">`, 1)}${f('co-code', '梯次代碼', `<input id="co-code" class="${C.fInput}" placeholder="留空自動產生" value="${v(m.code)}">`)}${f('co-from', '開始日期', `<input id="co-from" type="date" class="${C.fInput}" value="${v(m.from)}">`)}${f('co-to', '結束日期', `<input id="co-to" type="date" class="${C.fInput}" value="${v(m.to)}">`)}${f('co-cap', '名額上限', `<input id="co-cap" type="number" min="1" class="${C.fInput}" placeholder="例：30" value="${v(m.cap)}">`)}${f('co-mode', '授課方式', `<input id="co-mode" class="${C.fInput}" value="${v(c ? c[1] : '實體')}">`)}</div>`,
+    `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="cohort-add" class="${C.btnP}">${c ? '儲存' : '建立梯次'}</button>`, 'max-w-lg'); }
+function exdNotice() { const n = EXD.ni == null ? null : ws(CUR.id).notices[EXD.ni];
+  return exDlgShell(n ? '編輯公告' : '發布公告', n ? '儲存後學員會看到新的內容。' : '發布後所有學員都看得到，並會收到通知。',
+    `<div class="${C.grid}"><div><label class="${C.fLabel}" for="nt-title">標題<span class="${C.fReq}">*</span></label><input id="nt-title" class="${C.fInput}" placeholder="例：第二梯次上課地點異動" value="${n ? esc(n[0]) : ''}"></div><div><label class="${C.fLabel}" for="nt-body">內容</label><textarea id="nt-body" rows="4" class="${C.fTextarea}">${n ? esc(n[2]) : ''}</textarea></div></div>`,
+    `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="notice-add" class="${C.btnP}">${n ? '儲存' : '發布'}</button>`, 'max-w-lg'); }
 ['wtab', 'wsub', 'jump', 'edit', 'edit-cancel', 'notice-add', 'aud', 'save', 'add-comp', 'cohort-open', 'cohort-close', 'cohort-add', 'publish', 'learn-start'].forEach(a => NO_RENDER.add(a));
 
 /* ══ 4. 內容編輯器（方案 A＋U1–U7）══ */
