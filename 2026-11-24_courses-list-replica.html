@@ -2365,7 +2365,8 @@ const bf = t => BF[t] || ['blocks', '', []];
 const BSEED = { '圖文內容': { body: '作業前請依檢核表逐項確認：煞車、貨叉、警示燈與周邊淨空。' }, '影片上傳': { file: '作業前檢查示範.mp4' }, '測驗': { quiz: '課後測驗' } };
 const BUP = { image: '示範圖片.jpg', video: '示範影片.mp4', audio: '示範音訊.mp3', file: '示範講義.pdf' };
 const bdDefault = t => Object.fromEntries(bf(t)[2].filter(f => f[0]).map(([k, , ty, o = {}]) => [k, ty === 'files' ? [] : ty === 'qa' ? [{ q: '', a: '' }] : ty === 'check' ? false : ty === 'select' && !o.ph ? o.opts[0] : '']));
-const blk = b => typeof b === 'string' ? { t: b, req: true, d: { ...bdDefault(b), ...(BSEED[b] || {}) } } : b;   // 舊資料（只有類型名稱）補成完整的區塊
+const bdReq = t => t !== '分隔線';   // 以程式為準：新增時只有分隔線預設不勾「必修區塊」
+const blk = b => typeof b === 'string' ? { t: b, req: bdReq(b), d: { ...bdDefault(b), ...(BSEED[b] || {}) } } : b;   // 舊資料（只有類型名稱）補成完整的區塊
 const beUnit = () => ws(CUR.id).units.find(x => x.id === BE.cur);
 /* 畫布上的一列：第一行是類型名稱與控制鈕，第二行是內容摘要（整塊可點）。空的顯示提示，不再是一列空白 */
 const blkSum = b => bf(b.t)[2].flatMap(([k, , ty, o = {}]) => { const v = b.d[k];
@@ -2393,7 +2394,7 @@ const blkRow = (b, i, arr) => { const [icn, , fields] = bf(b.t), parts = blkSum(
 /* 編輯視窗：比照核心 Dialog 的固定頁尾版面（layout="stickyFooter"）。改的是草稿，按「儲存」才套用並把整個單元存檔 */
 let BD = null;   // { t 類型, i 第幾個（-1＝新增）, draft, orig, errs, uploading }
 const bdDirty = () => !!BD && (!!BD.uploading || JSON.stringify(BD.draft) !== BD.orig);
-const bdOpen = (t, i) => { const src = i < 0 ? { req: true, d: bdDefault(t) } : beUnit().blocks[i], draft = JSON.parse(JSON.stringify({ req: src.req, d: src.d }));
+const bdOpen = (t, i) => { const src = i < 0 ? { req: bdReq(t), d: bdDefault(t) } : beUnit().blocks[i], draft = JSON.parse(JSON.stringify({ req: src.req, d: src.d }));
   BD = { t, i, draft, orig: JSON.stringify(draft), errs: {}, uploading: '' }; Object.assign(EXD, { kind: 'block', opener: '', back: '' }); exDlg();
   document.querySelector('#ex-dlg [data-bd], #ex-dlg [data-act="be-bd-up"]')?.focus(); };
 const bdClose = () => { const i = BD.i; BD = null; EXD.back = ''; EXD.kind = null; exDlg(); (i < 0 ? document.querySelector('[data-act=be-pick]') : document.getElementById('be-blk-' + i))?.focus({ preventScroll: true }); };
