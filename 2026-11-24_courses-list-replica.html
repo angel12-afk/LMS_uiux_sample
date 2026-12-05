@@ -1695,7 +1695,7 @@ const exDlgShell = (title, desc, body, foot, size = 'max-w-2xl') => `<div class=
     ${body}<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end bg-background border-t border-border" style="position:sticky;bottom:-1.5rem;margin:0 -1.5rem -1.5rem;padding:1rem 1.5rem 1.5rem;z-index:1">${foot}</div></div>`;   // 按鈕列：核心 DialogFooter；內容太長時固定在視窗底部（核心沒有定義，自己寫）
 function exDlg() { let n = $('#ex-dlg'); if (!EXD.kind) { if (n) n.remove(); return; }
   if (!n) { n = document.createElement('div'); n.id = 'ex-dlg'; document.body.appendChild(n); }
-  n.innerHTML = { pick: exdPick, imp: exdImport, newq: exdNewQ, sample: exdSample, confirm: exdConfirm, cats: exdCats, attedit: exdAttEdit, attqr: exdAttQr, attrule: exdAttRule, cohort: exdCohort, notice: exdNotice, comp: exdComp, attses: exdAttSes, coderule: exdCodeRule }[EXD.kind](); }
+  n.innerHTML = { pick: exdPick, imp: exdImport, newq: exdNewQ, sample: exdSample, confirm: exdConfirm, cats: exdCats, attedit: exdAttEdit, attqr: exdAttQr, attrule: exdAttRule, cohort: exdCohort, notice: exdNotice, comp: exdComp, attses: exdAttSes, coderule: exdCodeRule, block: exdBlock }[EXD.kind](); }
 const exdTo = () => { const d = exDraft(); return `<select id="exd-to" data-exd="to" class="${C.fInput}"><option value="">只放進題庫</option>${(d && d.qz ? d.qz.parts : []).filter(p => p.mode === 'pick').map(p => `<option value="${p.id}"${EXD.to === p.id ? ' selected' : ''}>放進題庫，並加進「${esc(p.name)}」</option>`).join('')}</select>`; };
 function exdPickList() {
   const d = exD(), p = exPart(EXD.part), taken = new Set(d.qz.parts.filter(x => x !== p && x.mode === 'pick').flatMap(x => x.q)), kw = EXD.q.trim();
@@ -2273,17 +2273,18 @@ Object.assign(ACT, {
 
 /* ══ 4. 內容編輯器（方案 A＋U1–U7）══ */
 const PALETTE = [['文字與結構', ['圖文內容', '重點提示框', '引言', '分隔線', '摺疊問答']], ['媒體', ['圖片', '照片庫', '影片上傳', '音訊', 'YouTube 影片', '檔案']], ['互動與進階', ['學員簡介牆', '課堂表單', '測驗', '作業', '連結按鈕', '外部嵌入']]];
-const BE = { outline: true, palette: true, inspector: true, cur: null, dirty: false };
+const BE = { outline: true, palette: true, cur: null, dirty: false };
 function panelHead(title, key, icon) {
   return `<div class="flex items-center justify-between gap-1 border-b border-border px-2 py-2 min-h-[48px]">${BE[key] ? `<span class="px-1 text-sm font-semibold text-foreground truncate">${title}</span>` : ''}<button type="button" data-act="be-toggle" data-k="${key}" aria-expanded="${BE[key]}" aria-label="${BE[key] ? '收合' : '展開'}${title}" class="${C.btnG} p-2">${ic(BE[key] ? 'chevron-up' : icon, C.i4, BE[key] ? 'transform:rotate(-90deg)' : '')}</button></div>`;
 }
 VIEWS.builder = cur => {
   const r = course(cur.id), st = ws(cur.id);
-  // 方案 A 的預設收合（試排結果）：< 1600 先收「單元設定」（標題已可直接改，設定較少用）；< 1024 再收大綱；手機寬連區塊一起收
-  if (!BE.sized) { BE.sized = true; if (innerWidth < 1600) BE.inspector = false; if (innerWidth < 1024) BE.outline = false; }
+  // T24：右側「單元設定」欄拿掉（設定移到畫布上方一列）；< 1024 收大綱
+  if (!BE.sized) { BE.sized = true; if (innerWidth < 1024) BE.outline = false; }
   if (!st.units.length && !st.topics.length) st.topics.push('第一章');
   const u = st.units.find(x => x.id === BE.cur) || st.units[0] || null;
   BE.cur = u ? u.id : null;
+  if (u) u.blocks = u.blocks.map(blk);
   const unsaved = st.units.some(x => !x.saved) || BE.dirty;
   setMainMode(true);
   $('#view').innerHTML = `<div class="flex flex-col h-full min-h-0 bg-background">
@@ -2306,13 +2307,11 @@ VIEWS.builder = cur => {
           <button type="button" class="${C.btnG}" aria-label="復原">${ic('undo-2', C.i4)}</button><button type="button" class="${C.btnG}" aria-label="預覽">${ic('eye', C.i4)}</button>
           <span class="text-xs ${unsaved ? 'text-warning' : 'text-muted-foreground'}">${unsaved ? '有未儲存的變更' : '已儲存'}</span>${note('U4', '只留一個狀態和一顆儲存按鈕；狀態如實顯示（新單元不會顯示「已全部儲存」）')}
           <button type="button" data-act="be-save" class="${C.btnP}">${ic('check', C.i4)}儲存單元</button></div>
-        <div class="flex-1 overflow-y-auto bg-muted p-6">${u.blocks.length ? `<div class="mx-auto max-w-3xl space-y-3">${u.blocks.map((b, i) => `<div class="${C.card} p-4"><p class="text-xs text-muted-foreground mb-1">${esc(b)}</p><p class="text-sm text-foreground">（${esc(b)} 區塊內容）</p></div>`).join('')}<button type="button" data-act="be-pick" aria-haspopup="dialog" class="${C.btnO} w-full border-dashed">${ic('plus', C.i4)}新增區塊</button></div>`
+        <div role="group" aria-label="單元設定" class="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border px-4 py-2"><label class="${C.fCheckLabel}"><input type="checkbox" data-be-unit="req"${u.req !== false ? ' checked' : ''} class="${C.fCheck}"><span class="${C.fCheckText}">必修</span></label><label class="${C.fCheckLabel}"><input type="checkbox" data-be-unit="trial"${u.trial ? ' checked' : ''} class="${C.fCheck}"><span class="${C.fCheckText}">開放試閱</span></label><div class="flex items-center gap-2"><label for="be-mins" class="${C.fCheckText}">預估分鐘數</label><input id="be-mins" type="number" min="0" inputmode="numeric" data-be-unit="mins" value="${esc(u.mins ?? '')}" class="${C.fInput.replace('w-full', 'w-24')}" placeholder="例：15"></div>${note('T24', '單元設定從右側欄移到畫布上方一列；右側欄拿掉，畫布變寬')}</div>
+        <div class="flex-1 overflow-y-auto bg-muted p-6">${u.blocks.length ? `<div class="mx-auto max-w-4xl space-y-3">${note('T24', '每一列都有類型名稱；點內容或鉛筆開編輯視窗；空的區塊顯示提示')}${u.blocks.map(blkRow).join('')}<button type="button" data-act="be-pick" aria-haspopup="dialog" class="${C.btnO} w-full border-dashed">${ic('plus', C.i4)}新增區塊</button></div>`
           : `<div class="mx-auto max-w-xl ${C.empty}"><div class="${C.emptyIcon}">${ic('blocks')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">這個單元還沒有內容</p><p class="${C.muted}">按「新增區塊」選擇要加入的內容類型。</p></div><button type="button" data-act="be-pick" aria-haspopup="dialog" class="${C.btnP}">${ic('plus', C.i4)}新增區塊</button>${note('U2', '只留一段提示，空白畫布中間直接放「新增區塊」')}</div>`}</div>`
           : `<div class="flex-1 flex items-center justify-center bg-muted p-6"><div class="${C.empty}"><div class="${C.emptyIcon}">${ic('book-open')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">還沒有單元</p><p class="${C.muted}">在左側大綱按「新增單元」開始。</p></div></div></div>`}
       </section>
-      <aside aria-label="單元設定" class="flex shrink-0 flex-col border-l border-border bg-card ${BE.inspector ? 'w-64' : 'w-14'}">${panelHead('單元設定', 'inspector', 'settings')}
-        ${BE.inspector && u ? `<div class="flex-1 overflow-y-auto p-4 space-y-4"><div class="space-y-2"><div><label class="${C.fCheckLabel}"><input type="checkbox" checked class="${C.fCheck}"><span class="${C.fCheckText}">必修</span></label></div><div><label class="${C.fCheckLabel}"><input type="checkbox" class="${C.fCheck}"><span class="${C.fCheckText}">開放試閱</span></label></div></div><div><label class="${C.fLabel}">預估分鐘數</label><input type="number" class="${C.fInput}" placeholder="例：15"></div></div>` : ''}
-      </aside>
     </div></div>`;
 };
 /* 區塊選擇視窗：比照核心 Dialog（遮罩 dialog.tsx:25、內容 :120、標題 :171）；取代左側可收合的區塊面板 */
@@ -2332,13 +2331,137 @@ Object.assign(ACT, {
   'be-unit': el => { BE.cur = el.dataset.u; VIEWS.builder(CUR); },
   'be-add-topic': () => { ws(CUR.id).topics.push(`第${ws(CUR.id).topics.length + 1}章`); VIEWS.builder(CUR); },
   'be-add-unit': el => { const st = ws(CUR.id), id = 'n' + Date.now(); st.units.push({ id, topic: Number(el.dataset.t), title: '新單元', saved: false, blocks: [] }); BE.cur = id; VIEWS.builder(CUR); const t = document.querySelector('[data-act-input="be-title"]'); t.focus({ preventScroll: true }); t.select(); },
-  'be-add-block': el => { document.querySelectorAll('[data-picker]').forEach(n => n.remove()); const u = ws(CUR.id).units.find(x => x.id === BE.cur); if (!u) return; u.blocks.push(el.dataset.b); u.saved = false; VIEWS.builder(CUR); },
   'be-save': () => { const u = ws(CUR.id).units.find(x => x.id === BE.cur); if (u) u.saved = true; BE.dirty = false; VIEWS.builder(CUR); toast('單元已儲存'); },
   'jump-settings': () => { const st = ws(CUR.id); st.tab = 'overview'; st.sub.overview = 'intro'; go(wsPath(CUR.id)); },
 });
 ['be-pick', 'be-pick-close', 'be-toggle', 'be-unit', 'be-add-topic', 'be-add-unit', 'be-add-block', 'be-save', 'jump-settings'].forEach(a => NO_RENDER.add(a));
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.actInput === 'be-title') { const u = ws(CUR.id).units.find(x => x.id === BE.cur); if (u) { u.title = e.target.value; u.saved = false; } } });
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.actInput === 'be-title') VIEWS.builder(CUR); });
+/* ══ T24：區塊改在懸浮視窗編輯（點區塊開視窗、取消／儲存）；右側「單元設定」欄拿掉。
+   欄位與文字沿用現有各區塊的編輯元件（training.lms.builder.field.*、validation.*、upload.*）；必填與檢查規則以現有程式為準，這裡只是示意 ══ */
+ICONS['corner-down-right'] ||= '<polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>';
+ICONS.music ||= '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>';
+/* 類型 → [圖示, 說明, 欄位]；欄位 = [key, 標籤, 種類, 選項] */
+const BF = {
+  '圖文內容': ['file-text', '一般的課文段落。', [['body', '圖文內容', 'rich', { req: 1 }]]],
+  '重點提示框': ['megaphone', '把重點框起來提醒學員。', [['variant', '樣式', 'select', { opts: ['提示', '小技巧', '注意'] }], ['title', '標題（選填）', 'text'], ['body', '內容', 'area', { req: 1 }]]],
+  '引言': ['message-square-text', '引用一段話並標出處。', [['text', '引文', 'area', { req: 1 }], ['source', '出處（選填）', 'text']]],
+  '分隔線': ['file-minus', '分段，可順便下小標。', [['label', '小節標題（選填）', 'text', { hint: '留空就只是一條線。' }]]],
+  '摺疊問答': ['list-checks', '常見問答，點擊展開。', [['items', '問答', 'qa']]],
+  '圖片': ['image', '放一張圖。', [['file', '圖片網址', 'file', { req: 1, up: 'image' }], ['caption', '字幕說明', 'text']]],
+  '照片庫': ['grid-3x3', '一次放多張照片。', [['items', '照片', 'files', { req: 1 }]]],
+  '影片上傳': ['film', '上傳自己的影片檔。', [['file', '影片網址', 'file', { req: 1, up: 'video' }], ['tracks', '字幕（多語系）', 'stub', { btn: '新增字幕軌' }]]],
+  '音訊': ['music', '放一段錄音或 Podcast。', [['file', '音訊檔', 'file', { req: 1, up: 'audio' }], ['title', '標題（選填）', 'text']]],
+  'YouTube 影片': ['monitor', '嵌入 YouTube 影片。', [['url', 'YouTube 網址', 'url', { req: 1, hint: '任何 YouTube 網址都可以，youtu.be、Shorts 也行。' }], ['caption', '字幕說明', 'text']]],
+  '檔案': ['download', '給學員下載的附件。', [['file', '檔案網址', 'file', { req: 1, up: 'file' }], ['name', '檔案名稱', 'text']]],
+  '學員簡介牆': ['users', '讓同梯次的學員填自我介紹卡並互相認識。', [['', '', 'info', { text: '學員在此填自我介紹卡，同梯次互相看得見。' }]]],
+  '課堂表單': ['clipboard-list', '讓學員在課程頁直接填寫課程設定裡挑好的表單。', [['', '', 'info', { text: '學員在此填寫課程設定裡挑好的表單。' }]]],
+  '測驗': ['clipboard-check', '掛一份測驗。', [['quiz', '測驗', 'select', { req: 1, ph: '選擇測驗…', opts: ['作業前檢查小考', '課後測驗'] }], ['title', '測驗標題', 'text']]],
+  '作業': ['pen-line', '掛一份作業。', [['assignment', '作業說明', 'select', { req: 1, ph: '選擇作業…', opts: ['實作心得報告', '現場檢核表'] }], ['title', '作業標題', 'text']]],
+  '連結按鈕': ['link-2', '一顆按鈕連到外部資源。', [['label', '按鈕文字', 'text', { req: 1 }], ['url', '連結網址', 'url', { req: 1 }], ['newTab', '在新視窗開啟', 'check']]],
+  '外部嵌入': ['globe', '嵌入 Google 簡報／文件／試算表或其他白名單網站。', [['url', '嵌入網址', 'url', { req: 1, hint: '貼上分享連結即可，Google 連結會自動轉換。' }]]],
+};
+const bf = t => BF[t] || ['blocks', '', []];
+const BSEED = { '圖文內容': { body: '作業前請依檢核表逐項確認：煞車、貨叉、警示燈與周邊淨空。' }, '影片上傳': { file: '作業前檢查示範.mp4' }, '測驗': { quiz: '課後測驗' } };
+const BUP = { image: '示範圖片.jpg', video: '示範影片.mp4', audio: '示範音訊.mp3', file: '示範講義.pdf' };
+const bdDefault = t => Object.fromEntries(bf(t)[2].filter(f => f[0]).map(([k, , ty, o = {}]) => [k, ty === 'files' ? [] : ty === 'qa' ? [{ q: '', a: '' }] : ty === 'check' ? false : ty === 'select' && !o.ph ? o.opts[0] : '']));
+const blk = b => typeof b === 'string' ? { t: b, req: true, d: { ...bdDefault(b), ...(BSEED[b] || {}) } } : b;   // 舊資料（只有類型名稱）補成完整的區塊
+const beUnit = () => ws(CUR.id).units.find(x => x.id === BE.cur);
+/* 畫布上的一列：第一行是類型名稱與控制鈕，第二行是內容摘要（整塊可點）。空的顯示提示，不再是一列空白 */
+const blkSum = b => bf(b.t)[2].flatMap(([k, , ty, o = {}]) => { const v = b.d[k];
+  if (ty === 'info') return [o.text];
+  if (ty === 'files') return v.length ? [`${v.length} 張照片`] : [];
+  if (ty === 'qa') return v.some(x => x.q) ? [`${v.filter(x => x.q).length} 組問答`] : [];
+  return ['text', 'area', 'rich', 'url', 'file'].includes(ty) || (ty === 'select' && o.ph) ? (v ? [v] : []) : []; });
+const blkRow = (b, i, arr) => { const [icn, , fields] = bf(b.t), parts = blkSum(b), hasReq = fields.some(f => (f[3] || {}).req || f[2] === 'qa'), ib = `${C.btnG} px-2`, name = esc(b.t);
+  return `<div class="${C.card}" data-blk="${i}">
+    <div class="flex items-center gap-1 border-b border-border px-2 py-1">
+      <span class="cursor-grab p-2 text-muted-foreground" title="拖曳排序" aria-hidden="true">${ic('grip-vertical', C.i4)}</span>
+      <span class="text-muted-foreground" aria-hidden="true">${ic(icn, C.i4)}</span><span class="min-w-0 truncate text-sm font-medium text-foreground">${name}</span>${b.req ? `<span class="${C.badgeOpt}">必修</span>` : ''}
+      <span class="flex-1"></span>
+      <button type="button" data-act="be-edit" data-i="${i}" aria-haspopup="dialog" aria-label="編輯「${name}」區塊" title="編輯" class="${ib}">${ic('pencil', C.i4)}</button>
+      <button type="button" data-act="be-blk-up" data-i="${i}" aria-label="上移「${name}」區塊" title="上移" class="${ib}"${i === 0 ? ' disabled' : ''}>${ic('chevron-up', C.i4)}</button>
+      <button type="button" data-act="be-blk-down" data-i="${i}" aria-label="下移「${name}」區塊" title="下移" class="${ib}"${i === arr.length - 1 ? ' disabled' : ''}>${ic('chevron-down', C.i4)}</button>
+      <button type="button" data-act="be-blk-move" aria-label="移到其他位置" title="移到" class="${ib}">${ic('corner-down-right', C.i4)}</button>
+      <button type="button" data-act="be-blk-del" data-i="${i}" aria-label="移除「${name}」區塊" title="移除" class="${ib}">${ic('x', C.i4)}</button>
+    </div>
+    <button type="button" id="be-blk-${i}" data-act="be-edit" data-i="${i}" aria-haspopup="dialog" title="點一下編輯" class="block w-full rounded-b-xl p-4 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors">
+      ${parts.length ? `<span class="block text-sm text-foreground line-clamp-2">${esc(parts[0])}</span>${parts.length > 1 ? `<span class="block ${C.fHelp}">${esc(parts.slice(1).join('　'))}</span>` : ''}`
+        : hasReq ? `<span class="${C.muted}">尚未設定內容，點一下編輯</span>` : '<span class="block border-t border-border"></span>'}
+    </button></div>`; };
+
+/* 編輯視窗：比照核心 Dialog 的固定頁尾版面（layout="stickyFooter"）。改的是草稿，按「儲存」才套用並把整個單元存檔 */
+let BD = null;   // { t 類型, i 第幾個（-1＝新增）, draft, orig, errs, uploading }
+const bdDirty = () => !!BD && (!!BD.uploading || JSON.stringify(BD.draft) !== BD.orig);
+const bdOpen = (t, i) => { const src = i < 0 ? { req: true, d: bdDefault(t) } : beUnit().blocks[i], draft = JSON.parse(JSON.stringify({ req: src.req, d: src.d }));
+  BD = { t, i, draft, orig: JSON.stringify(draft), errs: {}, uploading: '' }; Object.assign(EXD, { kind: 'block', opener: '', back: '' }); exDlg();
+  document.querySelector('#ex-dlg [data-bd], #ex-dlg [data-act="be-bd-up"]')?.focus(); };
+const bdClose = () => { const i = BD.i; BD = null; EXD.back = ''; EXD.kind = null; exDlg(); (i < 0 ? document.querySelector('[data-act=be-pick]') : document.getElementById('be-blk-' + i))?.focus({ preventScroll: true }); };
+const bdErr = (k, id) => BD.errs[k] ? `<p id="${id}-err" role="alert" class="${C.fErr}">${esc(BD.errs[k])}</p>` : '';
+const bdAria = (k, id) => BD.errs[k] ? ` aria-invalid="true" aria-describedby="${id}-err"` : '';
+const bdDrop = (k, id, label, multi) => BD.uploading === k
+  ? `<div id="${id}" tabindex="-1" role="status" class="flex items-center justify-center gap-2 rounded-lg border border-dashed border-input p-6 text-sm text-muted-foreground">${ic('loader-2', C.i4)}上傳中…</div>`
+  : `<button type="button" id="${id}" data-act="be-bd-up" data-k="${k}"${multi ? ' data-m="1"' : ''} aria-label="上傳${esc(label)} — 拖放檔案，或按 Enter 選擇"${bdAria(k, id)} class="flex w-full flex-col items-center gap-1 rounded-lg border border-dashed border-input p-6 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors">${ic('upload', C.i4)}<span>${multi ? '把檔案拖到這裡，或點擊選擇（可多選）' : '把檔案拖到這裡，或點擊選擇'}</span></button>`;
+const bdField = ([k, label, ty, o = {}]) => { const id = 'bd-' + k, v = BD.draft.d[k], lab = `<label for="${id}" class="${C.fLabel}">${esc(label)}</label>`, cap = `<p class="${C.fLabel}">${esc(label)}</p>`,
+    help = o.hint && !BD.errs[k] ? `<p class="${C.fHelp}">${esc(o.hint)}</p>` : '', err = bdErr(k, id), aria = bdAria(k, id);
+  if (ty === 'info') return `<p class="${C.muted}">${esc(o.text)}</p>`;
+  if (ty === 'check') return `<div><label class="${C.fCheckLabel}"><input type="checkbox" id="${id}" data-bd="${k}"${v ? ' checked' : ''} class="${C.fCheck}"><span class="${C.fCheckText}">${esc(label)}</span></label></div>`;
+  if (ty === 'select') return `<div>${lab}<select id="${id}" data-bd="${k}" class="${C.fInput}"${aria}>${o.ph ? `<option value="">${esc(o.ph)}</option>` : ''}${o.opts.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>${err}</div>`;
+  if (ty === 'text' || ty === 'url') return `<div>${lab}<input id="${id}" type="${ty}" data-bd="${k}" value="${esc(v)}" class="${C.fInput}"${ty === 'url' ? ' placeholder="https://"' : ''}${aria}>${help}${err}</div>`;
+  if (ty === 'area') return `<div>${lab}<textarea id="${id}" data-bd="${k}" rows="4" class="${C.fTextarea}"${aria}>${esc(v)}</textarea>${err}</div>`;
+  if (ty === 'rich') return `<div>${lab}<div role="toolbar" aria-label="文字格式" class="mb-1.5 flex flex-wrap items-center gap-1 rounded-lg border border-input bg-muted px-2 py-1">${[['粗體', 'B'], ['斜體', 'I'], ['標題', 'H']].map(([n, c]) => `<button type="button" data-act="be-bd-stub" data-t="文字編輯器沿用現有的（原型只示意）" aria-label="${n}" class="${C.btnG} px-2 font-semibold">${c}</button>`).join('')}${[['清單', 'list'], ['連結', 'link-2'], ['圖片', 'image']].map(([n, c]) => `<button type="button" data-act="be-bd-stub" data-t="文字編輯器沿用現有的（原型只示意）" aria-label="${n}" class="${C.btnG} px-2">${ic(c, C.i4)}</button>`).join('')}</div><textarea id="${id}" data-bd="${k}" rows="10" class="${C.fTextarea}"${aria}>${esc(v)}</textarea>${err}</div>`;
+  if (ty === 'file') return `<div>${cap}${BD.uploading === k || !v ? bdDrop(k, id, label, false)
+    : `<div id="${id}" tabindex="-1" class="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3"><span class="text-muted-foreground" aria-hidden="true">${ic(o.up === 'image' ? 'image' : o.up === 'video' ? 'film' : o.up === 'audio' ? 'music' : 'file-text', C.i4)}</span><span class="min-w-0 flex-1 truncate text-sm text-foreground">${esc(v)}</span><button type="button" data-act="be-bd-up" data-k="${k}" class="${C.btnO}">更換</button><button type="button" data-act="be-bd-rm" data-k="${k}" class="${C.btnG}">移除</button></div>`}${err}</div>`;
+  if (ty === 'files') return `<div class="space-y-3"><div>${cap}${bdDrop(k, id, label, true)}${err}</div>${v.length ? `<ul class="grid grid-cols-2 gap-3 sm:grid-cols-3">${v.map((x, n) => `<li class="space-y-2"><div class="flex h-24 items-center justify-center rounded-lg bg-muted text-muted-foreground">${ic('image')}</div><p class="truncate text-xs text-muted-foreground">${esc(x.name)}</p><input aria-label="照片 ${n + 1} 的字幕說明" placeholder="字幕說明" data-bd="${k}" data-n="${n}" data-f="caption" value="${esc(x.caption)}" class="${C.fInput}"><button type="button" data-act="be-bd-rm" data-k="${k}" data-n="${n}" aria-label="移除照片 ${n + 1}" class="${C.btnG} w-full">移除</button></li>`).join('')}</ul>` : ''}</div>`;
+  if (ty === 'qa') return `<div class="space-y-3">${v.map((x, n) => { const qid = `${id}-${n}`; return `<fieldset class="space-y-3 rounded-lg border border-border p-3"><legend class="px-1 text-sm font-medium text-foreground">問答 ${n + 1}</legend>
+      <div><label for="${qid}" class="${C.fLabel}">問題</label><input id="${qid}" data-bd="${k}" data-n="${n}" data-f="q" value="${esc(x.q)}" class="${C.fInput}"${bdAria(k + '.' + n, qid)}>${bdErr(k + '.' + n, qid)}</div>
+      <div><label for="${qid}-a" class="${C.fLabel}">答案</label><textarea id="${qid}-a" data-bd="${k}" data-n="${n}" data-f="a" rows="3" class="${C.fTextarea}">${esc(x.a)}</textarea></div>
+      ${v.length > 1 ? `<button type="button" data-act="be-bd-rm" data-k="${k}" data-n="${n}" class="${C.btnG}">移除問答 ${n + 1}</button>` : ''}</fieldset>`; }).join('')}
+    <button type="button" id="${id}" data-act="be-bd-qa-add" data-k="${k}" class="${C.btnO}">${ic('plus', C.i4)}新增問答</button>${err}</div>`;
+  return `<div>${cap}<button type="button" data-act="be-bd-stub" data-t="字幕軌的欄位沿用現有設計（原型未畫）" class="${C.btnO}">${ic('plus', C.i4)}${esc(o.btn)}</button></div>`; };
+const exdBlock = () => { const [, hint, fields] = bf(BD.t);
+  return exDlgShell(`${BD.i < 0 ? '新增' : '編輯'}：${esc(BD.t)}`, esc(hint),
+    `<div class="space-y-4"><div><label class="${C.fCheckLabel}"><input type="checkbox" data-bd="__req"${BD.draft.req ? ' checked' : ''} class="${C.fCheck}"><span class="${C.fCheckText}">必修區塊</span></label></div>${fields.map(bdField).join('')}</div>`,
+    `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="be-dlg-save" class="${C.btnP}"${BD.uploading ? ' disabled' : ''}>儲存</button>`,
+    fields.some(f => f[2] === 'rich') ? 'max-w-4xl' : 'max-w-3xl'); };
+const bdValidate = () => { const e = {}, d = BD.draft.d;
+  for (const [k, , ty, o = {}] of bf(BD.t)[2]) { const v = d[k];
+    if (ty === 'files') { if (!v.length) e[k] = '請至少上傳一張照片。'; }
+    else if (ty === 'qa') { if (!v.length) e[k] = '請至少新增一組問答。'; v.forEach((x, n) => { if (!x.q.trim()) e[k + '.' + n] = '此欄位為必填'; }); }
+    else if (o.req && !String(v).trim()) e[k] = '此欄位為必填';
+    else if (ty === 'url' && v && !/^https?:\/\/[^\s.]+\.\S+$/.test(v.trim())) e[k] = '請輸入有效的網址'; }
+  return e; };
+const beMove = (i, dir) => { const u = beUnit(), j = i + dir; if (!u || j < 0 || j >= u.blocks.length) return; [u.blocks[i], u.blocks[j]] = [u.blocks[j], u.blocks[i]]; u.saved = false; VIEWS.builder(CUR);
+  const b = document.querySelector(`[data-blk="${j}"] [data-act="${dir < 0 ? 'be-blk-up' : 'be-blk-down'}"]`); (b && !b.disabled ? b : document.getElementById('be-blk-' + j)).focus(); };
+/* 關閉（取消、✕、Esc、點視窗外）：沒改動直接關；有改動或上傳中先問（文字比照核心 DiscardChangesDialog）。按「繼續編輯」回到視窗，草稿還在 */
+const exdClose0 = ACT['exd-close'];
+Object.assign(ACT, {
+  'exd-close': el => {
+    if (EXD.kind === 'confirm' && EXD.back === 'block' && BD) { EXD.back = ''; EXD.kind = 'block'; exDlg(); return void $('#exd-ok')?.focus(); }
+    if (EXD.kind === 'block') return bdDirty() ? exConfirm({ title: '有尚未儲存的變更', desc: '離開後，剛才修改的內容不會保留。', ok: '放棄變更並離開', cancel: '繼續編輯', danger: true, back: 'block', fn: bdClose }) : bdClose();
+    exdClose0(el); },
+  'be-edit': el => { const u = beUnit(), i = +el.dataset.i; if (u && u.blocks[i]) bdOpen(u.blocks[i].t, i); },
+  'be-add-block': el => { document.querySelectorAll('[data-picker]').forEach(n => n.remove()); if (beUnit()) bdOpen(el.dataset.b, -1); },   // 選完類型直接開視窗；按「儲存」才加入單元
+  'be-dlg-save': () => { if (BD.uploading) return; BD.errs = bdValidate(); const k0 = Object.keys(BD.errs)[0];
+    if (k0) { exDlg(); return void document.getElementById('bd-' + k0.replace('.', '-'))?.focus(); }
+    const u = beUnit(), b = { t: BD.t, req: BD.draft.req, d: BD.draft.d }; let i = BD.i; if (i < 0) i = u.blocks.push(b) - 1; else u.blocks[i] = b;
+    u.saved = true; BE.dirty = false; BD = null; EXD.kind = null; exDlg(); VIEWS.builder(CUR); toast('單元已儲存'); document.getElementById('be-blk-' + i)?.focus(); },
+  'be-bd-up': el => { if (BD.uploading) return; const k = el.dataset.k, multi = !!el.dataset.m, tok = BD, o = bf(BD.t)[2].find(f => f[0] === k)[3] || {}; BD.uploading = k; exDlg(); document.getElementById('bd-' + k)?.focus();
+    setTimeout(() => { if (BD !== tok) return; BD.uploading = ''; if (multi) BD.draft.d[k].push({ name: `照片_${BD.draft.d[k].length + 1}.jpg`, caption: '' }); else BD.draft.d[k] = BUP[o.up]; delete BD.errs[k];
+      if (EXD.kind === 'block') { exDlg(); document.getElementById('bd-' + k)?.focus(); } }, 900); },   // 上傳中「儲存」不能按
+  'be-bd-rm': el => { const k = el.dataset.k, n = el.dataset.n; if (n == null) BD.draft.d[k] = ''; else BD.draft.d[k].splice(+n, 1); BD.errs = {}; exDlg(); document.getElementById('bd-' + k)?.focus(); },
+  'be-bd-qa-add': el => { const k = el.dataset.k, v = BD.draft.d[k]; v.push({ q: '', a: '' }); delete BD.errs[k]; exDlg(); document.getElementById(`bd-${k}-${v.length - 1}`)?.focus(); },
+  'be-bd-stub': el => toast(el.dataset.t),
+  'be-blk-up': el => beMove(+el.dataset.i, -1),
+  'be-blk-down': el => beMove(+el.dataset.i, 1),
+  'be-blk-move': () => toast('「移到」沿用現有功能（原型未畫）'),
+  'be-blk-del': el => { const u = beUnit(), i = +el.dataset.i; if (!u) return; u.blocks.splice(i, 1); u.saved = false; VIEWS.builder(CUR); toast('已移除區塊'); (document.getElementById('be-blk-' + Math.min(i, u.blocks.length - 1)) || document.querySelector('[data-act=be-pick]'))?.focus(); },
+});
+['be-edit', 'be-dlg-save', 'be-bd-up', 'be-bd-rm', 'be-bd-qa-add', 'be-bd-stub', 'be-blk-up', 'be-blk-down', 'be-blk-move', 'be-blk-del'].forEach(a => NO_RENDER.add(a));
+document.addEventListener('input', e => { const t = e.target, k = t.dataset && t.dataset.bd; if (!k || !BD) return; const v = t.type === 'checkbox' ? t.checked : t.value;
+  if (k === '__req') BD.draft.req = v; else if (t.dataset.n != null) BD.draft.d[k][+t.dataset.n][t.dataset.f] = v; else BD.draft.d[k] = v; });
+document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.beUnit, u = k && beUnit(); if (!u) return; u[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; u.saved = false; VIEWS.builder(CUR); document.querySelector(`[data-be-unit="${k}"]`)?.focus(); });
+window.addEventListener('beforeunload', e => { if (bdDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
 /* 檢視身分切換（原型專用）：正式系統由權限碼決定，同一人可同時是講師與學員 */
 const NAV_ALL = NAV.groups.slice(), SET_ALL = NAV.settings.slice(), APPS_ALL = NAV.apps.slice();
