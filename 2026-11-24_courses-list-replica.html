@@ -729,10 +729,10 @@ const helpHtml = f => { const t = f.help ? f.help() : '', l = f.helpLink && f.he
   return esc(t) + (btn ? `${t ? ' ' : ''}${btn}` : ''); };
 /* 課程編號規則：核心 Dialog，欄位照設定頁 CourseCodeRuleCard（前綴、分隔字元、流水號位數、下一個流水號、預覽）。存檔後不離開建立課程表單 */
 const CR_FIELDS = [['prefix', '前綴', 'text'], ['sep', '分隔字元', 'text'], ['digits', '流水號位數', 'number'], ['next', '下一個流水號', 'number']];
-const CR_HELP = { prefix: '只能用英文、數字、-、_，最多 20 個字。留空＝不自動產生編號。', sep: '只能用 - 或 _，最多 3 個字。', digits: '1 到 10。例如 4 位＝0001。', next: '' };
+const CR_HELP = { prefix: '只能用英文、數字、-、_，最多 20 個字。留空＝不自動產生編號。', sep: '只能是 - 或 _，也可以不填。', digits: '1 到 10。例如 4 位＝0001。', next: '' };
 const crErrors = r => { const e = {}, int = v => String(v).trim() !== '' && Number.isInteger(Number(v));
   if (r.prefix.length > 20) e.prefix = '前綴最多 20 個字'; else if (r.prefix && !CODE_RE.test(r.prefix)) e.prefix = '前綴只能用英文、數字、-、_';
-  if (!/^[-_]{0,3}$/.test(r.sep)) e.sep = '分隔字元只能用 - 或 _，最多 3 個字';
+  if (!/^[-_]?$/.test(r.sep)) e.sep = '分隔字元只能是 -、_ 或不填';
   if (!(int(r.digits) && +r.digits >= 1 && +r.digits <= 10)) e.digits = '位數須介於 1 到 10';
   if (!(int(r.next) && +r.next >= 1)) e.next = '下一個流水號須為正整數'; return e; };
 const crCode = r => { const body = String(r.next).padStart(+r.digits, '0'); return r.sep && r.prefix.endsWith(r.sep) ? r.prefix + body : r.prefix + r.sep + body; };
