@@ -1695,7 +1695,7 @@ const exDlgShell = (title, desc, body, foot, size = 'max-w-2xl') => `<div class=
     ${body}<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end bg-background border-t border-border" style="position:sticky;bottom:-1.5rem;margin:0 -1.5rem -1.5rem;padding:1rem 1.5rem 1.5rem;z-index:1">${foot}</div></div>`;   // 按鈕列：核心 DialogFooter；內容太長時固定在視窗底部（核心沒有定義，自己寫）
 function exDlg() { let n = $('#ex-dlg'); if (!EXD.kind) { if (n) n.remove(); return; }
   if (!n) { n = document.createElement('div'); n.id = 'ex-dlg'; document.body.appendChild(n); }
-  n.innerHTML = { pick: exdPick, imp: exdImport, newq: exdNewQ, sample: exdSample, confirm: exdConfirm, cats: exdCats, attedit: exdAttEdit, attqr: exdAttQr, attrule: exdAttRule, cohort: exdCohort, notice: exdNotice, comp: exdComp, attses: exdAttSes, coderule: exdCodeRule, block: exdBlock }[EXD.kind](); }
+  n.innerHTML = { pick: exdPick, imp: exdImport, newq: exdNewQ, sample: exdSample, confirm: exdConfirm, cats: exdCats, attedit: exdAttEdit, attqr: exdAttQr, attrule: exdAttRule, cohort: exdCohort, notice: exdNotice, comp: exdComp, attses: exdAttSes, coderule: exdCodeRule, block: exdBlock, mat: exdMat, matver: exdMatVer }[EXD.kind](); }
 const exdTo = () => { const d = exDraft(); return `<select id="exd-to" data-exd="to" class="${C.fInput}"><option value="">只放進題庫</option>${(d && d.qz ? d.qz.parts : []).filter(p => p.mode === 'pick').map(p => `<option value="${p.id}"${EXD.to === p.id ? ' selected' : ''}>放進題庫，並加進「${esc(p.name)}」</option>`).join('')}</select>`; };
 function exdPickList() {
   const d = exD(), p = exPart(EXD.part), taken = new Set(d.qz.parts.filter(x => x !== p && x.mode === 'pick').flatMap(x => x.q)), kw = EXD.q.trim();
@@ -2080,7 +2080,7 @@ function primaryAction(r, sub, st) {
     master: () => P('編輯課程主檔', 'pen-line', 'data-act="edit" data-k="master"'),
     notice: () => P('發布公告', 'plus', 'id="nt-open" data-act="notice-open"'),
     content: () => P('編輯內容', 'pen-line', `data-go="${builderPath(r.id)}"`),
-    material: () => P('上傳教材', 'upload', 'data-act="save" data-t="教材上傳（示意）"'),
+    material: () => P('新增講義', 'plus', 'id="mt-open" data-act="mat-open"'),
     cohorts: () => P('新增梯次', 'plus', 'id="co-open" data-act="cohort-open"'),
     comp: () => P('新增對應', 'plus', 'id="cp-open" data-act="add-comp"'),
     exam: () => st.examEdit ? '' : P('新增考核', 'plus', 'data-act="exam-add-open"'),
@@ -2092,7 +2092,7 @@ VIEWS.ws = cur => {
   const groups = visGroups(), g = groups.find(x => x[0] === st.tab) || groups[0], subs = visSubs(g);
   const sub = subs.some(s => s[0] === st.sub[g[0]]) ? st.sub[g[0]] : subs[0][0];
   const label = s => s[0] === 'people' && !canEdit() ? '梯次' : s[1];
-  const panel = { intro: () => introPanel(r, st), master: () => masterPanel(r, st), notice: () => noticePanel(r, st), cohorts: () => cohortsPanel(r, st), exam: () => examPanel(r, st), comp: () => settingCard('comp', st), aud: () => settingCard('aud', st) }[sub];
+  const panel = { intro: () => introPanel(r, st), master: () => masterPanel(r, st), notice: () => noticePanel(r, st), material: () => materialPanel(r, st), cohorts: () => cohortsPanel(r, st), exam: () => examPanel(r, st), comp: () => settingCard('comp', st), aud: () => settingCard('aud', st) }[sub];
   const back = { list: ['返回課程工作台', R_LIST], my: ['返回我的學習', R_MY], cat: ['返回課程目錄', R_CAT] }[WS_FROM];
   const e = ENR[r.id];
   /* 2026-12-04：新增／編輯按鈕從頁首（上架旁）移到內容卡片的工具列左側，排法同課程工作台、我的學習 */
@@ -2390,6 +2390,110 @@ const blkRow = (b, i, arr) => { const [icn, , fields] = bf(b.t), parts = blkSum(
       ${parts.length ? `<span class="block text-sm text-foreground line-clamp-2">${esc(parts[0])}</span>${parts.length > 1 ? `<span class="block ${C.fHelp}">${esc(parts.slice(1).join('　'))}</span>` : ''}`
         : hasReq ? `<span class="${C.muted}">尚未設定內容，點一下編輯</span>` : '<span class="block border-t border-border"></span>'}
     </button></div>`; };
+
+/* ── 教材與講義編碼（T25，2026-12-06）：自編講義取號並標版次、程序文件沿用文件編號、外聘講師講義不編號 ── */
+const MAT_SRC = [['self', '自編講義', '內部講師編寫。系統給編號（部門代碼-流水號），版次從 REV A 開始。'], ['doc', '程序文件', '用公司的程序文件當教材。沿用文件自己的編號與版次，不另外編號。'], ['ext', '外聘講師講義', '外聘講師提供。不編號，上傳留存。']];
+const MAT_DEPTS = [['人力資源部', 'MR', 3], ['製造部', 'MF', 12], ['品保部', 'QA', 7], ['總務部', '', 0]];   // 部門、部門代碼、已用到的流水號；總務部示意「還沒有部門代碼」
+const MAT_MY_DEPT = '製造部';   // 示意：登入者所屬的部門
+const MAT_DOCS = [['QP-07-03', '堆高機作業管理程序', 'C'], ['WI-MF-012', '堆高機每日點檢作業標準', 'B'], ['QP-06-01', '教育訓練管理程序', 'D']];   // 文件管理裡已核准的文件：編號、名稱、版次
+const MAT_EXT = ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'xls', 'xlsx', 'mp4'];
+const matRev = i => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return 'REV ' + s; };   // 0→A、25→Z、26→AA（同核心的版次格式）
+const matNo = d => `${d[1]}-${String(d[2] + 1).padStart(3, '0')}`;   // 部門代碼-三位流水號；超過 999 變四位
+const matsOf = st => st.mats || (st.mats = st.units.length ? [
+  { src: 'self', name: '堆高機安全操作講義', no: 'MF-011', dept: '製造部', vers: [{ f: '堆高機安全操作講義_A.pdf', size: 2411724, at: '2026-10-02', by: '陳志明' }, { f: '堆高機安全操作講義_B.pdf', size: 2621440, at: '2026-11-18', by: '陳志明' }] },
+  { src: 'self', name: '每日點檢表填寫說明', no: 'MF-012', dept: '製造部', vers: [] },   // 已取號，檔案還沒上傳
+  { src: 'doc', name: '堆高機作業管理程序', no: 'QP-07-03', rev: 'C', linked: true, vers: [{ f: 'QP-07-03 堆高機作業管理程序.pdf', size: 912384, at: '2026-09-15', by: '文件管理' }] },
+  { src: 'ext', name: '職安法規重點整理', vers: [{ f: '職安法規重點整理.pdf', size: 1572864, at: '2026-11-25', by: '林怡君' }] },
+  { src: '', name: '舊版上課簡報', vers: [{ f: '上課簡報_2025.pptx', size: 5242880, at: '2025-06-10', by: '陳志明' }] },   // 講義編碼啟用前上傳的
+] : []);
+const matRevOf = m => m.src === 'self' ? matRev(Math.max(0, m.vers.length - 1)) : m.src === 'doc' ? esc(m.rev) : '<span class="text-muted-foreground">—</span>';
+const matDash = '<span class="text-muted-foreground">—</span>';
+function materialPanel(r, st) {
+  const mgr = canEdit(), rows = matsOf(st).map((m, i) => ({ m, i })).filter(x => mgr || x.m.vers.length);
+  const head = `<div class="flex flex-wrap items-center gap-2"><h2 class="${C.h2}">教材</h2>${note('教材-1', '每份教材多三項資料：來源、編號、版次。來源有三種：自編講義（系統取號）、程序文件（沿用文件自己的編號）、外聘講師講義（不編號）。現行程式的教材只有檔案，這三項都要加後端')}${note('教材-2', '編號的格式用學習設定裡的「講義編碼樣板」，預設是「部門代碼-三位流水號」。每個部門各自從 001 往下編；移除講義不回收號碼；超過 999 變四位。部門代碼用部門資料裡由人事同步進來的代碼')}${note('教材-3', '自編講義上傳新版，版次自動往下一個字母（A…Z、AA）。舊版留著，只有可以編輯這門課的人查得到；學員只看得到最新版')}${note('教材-4', '講義編碼是公司層的開關。關閉時這一頁只有檔案與上傳，和現在一樣。啟用前上傳的教材標示「未編碼」，可以補上來源')}</div>`;
+  if (!rows.length) return `<section class="${C.card} p-4 sm:p-6 space-y-4">${head}<div class="${C.empty}"><div class="${C.emptyIcon}">${ic('file-text')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">目前沒有教材</p><p class="${C.muted}">${mgr ? '按上方工具列的「新增講義」。' : '講師上傳教材後會顯示在這裡。'}</p></div></div></section>`;
+  const dl = (m, i) => exIconBtn('mat-dl', `data-i="${i}"`, 'download', `下載「${esc(m.name)}」`, `mt-dl-${i}`);
+  const tr = ({ m, i }) => {
+    const cur = m.vers[m.vers.length - 1], open = st.matOpen === i, nm = esc(m.name);
+    const file = cur ? `<span class="block text-xs text-muted-foreground">${esc(cur.f)}・${ntSize(cur.size)}</span>` : `<span class="${C.badgeDraft}">尚未上傳檔案</span>`;
+    if (!mgr) return `<tr class="bg-card"><td class="${C.td}"><span class="block font-medium text-foreground">${nm}</span>${file}</td><td class="${C.td}">${m.no ? esc(m.no) : matDash}</td><td class="${C.td}">${matRevOf(m)}</td><td class="${C.td}">${dl(m, i)}</td></tr>`;
+    const acts = [cur ? dl(m, i) : '',
+      m.src === 'self' || (m.src === 'doc' && !m.linked) ? exIconBtn('mat-ver-open', `data-i="${i}"`, 'upload', cur ? `上傳「${nm}」的新版` : `上傳「${nm}」的檔案`, `mt-up-${i}`) : '',
+      m.src ? '' : exIconBtn('mat-open', `data-i="${i}"`, 'pen-line', `設定「${nm}」的來源`, `mt-e-${i}`),
+      exIconBtn('mat-del', `data-i="${i}"`, 'trash-2', `移除「${nm}」`, `mt-d-${i}`)].join('');
+    return `<tr class="bg-card"><td class="${C.td}">${m.vers.length > 1 ? expandBtn('mat-hist', i, open, m.name, '版本紀錄') : `<span class="block font-medium text-foreground">${nm}</span>`}${file}</td>
+      <td class="${C.td}">${m.src ? `<span class="${C.badgeOpt}">${MAT_SRC.find(x => x[0] === m.src)[1]}</span>` : `<span class="${C.badgeWarn}">未編碼</span>`}</td>
+      <td class="${C.td}">${m.no ? esc(m.no) : matDash}</td><td class="${C.td}">${matRevOf(m)}</td>
+      <td class="${C.td}">${cur ? `${ntDate(cur.at)}・${esc(cur.by)}` : matDash}</td><td class="${C.td}"><span class="flex items-center gap-1">${acts}</span></td></tr>
+      ${open ? `<tr id="mat-hist-${i}" class="bg-background"><td colspan="6" class="px-4 py-3"><p class="${C.muted} mb-2">版本紀錄：學員只看得到最新版；舊版只有可以編輯這門課的人能下載。</p>${subTable(['版次', '檔案', '上傳日期', '上傳者'], m.vers.map((v, vi) => `<tr class="bg-card"><td class="${C.td}">${v.rev ? esc(v.rev) : matRev(vi)}${vi === m.vers.length - 1 ? ` <span class="${C.badgeLive}">目前版本</span>` : ''}</td><td class="${C.td}">${esc(v.f)}・${ntSize(v.size)}</td><td class="${C.td}">${ntDate(v.at)}</td><td class="${C.td}">${esc(v.by)}</td></tr>`).reverse().join(''))}</td></tr>` : ''}`;
+  };
+  return `<section class="${C.card} p-4 sm:p-6 space-y-4">${head}${subTable(mgr ? ['教材', '來源', '編號', '版次', '更新', '<span class="sr-only">操作</span>'] : ['教材', '編號', '版次', '<span class="sr-only">下載</span>'], rows.map(tr).join(''))}</section>`;
+}
+const matFile = () => EXD.m.file ? `<ul class="mt-2 flex flex-wrap gap-2" aria-label="已選的檔案">${ntChip(EXD.m.file)}</ul>` : '';
+const matFileField = (req, help) => `<div><p class="${C.fLabel}" id="mt-file-l">檔案${req ? `<span class="${C.fReq}">*</span>` : ''}</p><label for="mt-file" class="inline-flex cursor-pointer items-center gap-2 rounded-lg border-2 border-dashed border-input px-3 py-2 text-sm text-muted-foreground [@media(pointer:coarse)]:min-h-[var(--touch-target-min,44px)]">${ic('paperclip', C.i4)}選擇檔案<input id="mt-file" type="file" accept="${MAT_EXT.map(x => '.' + x).join(',')}" aria-labelledby="mt-file-l" class="sr-only"></label><div id="mt-file-name">${matFile()}</div><p class="${C.fHelp}">${help}</p></div>`;
+const matStatus = html => `<div role="status" class="rounded-lg border border-border bg-muted p-3 text-sm text-foreground">${html}</div>`;
+function exdMat() {
+  const m = EXD.m, old = m.i == null ? null : matsOf(ws(CUR.id))[m.i], d = MAT_DEPTS.find(x => x[0] === m.dept), doc = MAT_DOCS.find(x => x[0] === m.doc), noCode = m.src === 'self' && !d[1];
+  const f = (id, label, input, help, req) => `<div><label class="${C.fLabel}" for="${id}">${label}${req ? `<span class="${C.fReq}">*</span>` : ''}</label>${input}${help ? `<p class="${C.fHelp}">${help}</p>` : ''}</div>`;
+  const opt = ([v, title, desc]) => `<label class="flex items-start gap-3 rounded-lg border p-3 cursor-pointer ${m.src === v ? 'border-primary bg-muted' : 'border-border'}"><input type="radio" id="mt-src-${v}" name="mt-src" data-mt="src" value="${v}" ${m.src === v ? 'checked' : ''} class="mt-0.5 accent-primary"><span><span class="block text-sm font-medium text-foreground">${title}</span><span class="block text-xs text-muted-foreground">${desc}</span></span></label>`;
+  const file = (req, help) => old ? `<div><p class="${C.fLabel}">檔案</p><p class="text-sm text-foreground">${esc(old.vers[old.vers.length - 1].f)}</p><p class="${C.fHelp}">沿用已經上傳的檔案。</p></div>` : matFileField(req, help);
+  const mode = label => `<button type="button" id="mt-mode" data-act="mat-doc-mode" class="text-primary underline">${label}</button>`;
+  const part = {
+    self: () => `${f('mt-dept', '編寫部門', `<select id="mt-dept" data-mt="dept" class="${C.fInput}"${noCode ? ' aria-invalid="true" aria-describedby="mt-dept-err"' : ''}>${MAT_DEPTS.map(x => `<option value="${x[0]}"${x[0] === m.dept ? ' selected' : ''}>${x[0]}（${x[1] || '還沒有部門代碼'}）</option>`).join('')}</select>`, '預設是你所屬的部門，可以改。編號用這個部門的代碼，每個部門各自從 001 往下編。', 1)}
+      ${noCode ? `<p id="mt-dept-err" role="alert" class="${C.fErr}">「${esc(d[0])}」還沒有部門代碼，不能取號。請人資先在部門資料補上代碼，或改選別的部門。</p>` : matStatus(`儲存後取得編號 <strong>${matNo(d)}</strong>，版次 <strong>REV A</strong>。編號取得後不能更改；移除講義也不會把號碼讓給別的講義。`)}
+      ${file(0, '可以先不上傳：先取得編號寫在講義封面，之後再回來上傳。還沒上傳檔案的講義，學員看不到。')}`,
+    doc: () => m.manual
+      ? `<div class="${cx(C.grid, C.g22)}">${f('mt-no', '文件編號', `<input id="mt-no" class="${C.fInput}" maxlength="40" placeholder="例：QP-07-03" value="${esc(m.no)}">`, '', 1)}${f('mt-rev', '版次', `<input id="mt-rev" class="${C.fInput}" maxlength="10" placeholder="例：C" value="${esc(m.rev)}">`, '', 1)}</div><p class="${C.fHelp}">照文件上印的編號與版次填。${mode('改從文件管理挑選')}</p>${file(1, '上傳這份程序文件。文件改版時，回到清單用「上傳新版」換檔案並填新的版次。')}`
+      : `${f('mt-doc', '程序文件', `<select id="mt-doc" data-mt="doc" class="${C.fInput}"><option value="">請選擇文件</option>${MAT_DOCS.map(x => `<option value="${x[0]}"${x[0] === m.doc ? ' selected' : ''}>${x[0]}　${x[1]}（版次 ${x[2]}）</option>`).join('')}</select>`, `從文件管理裡已核准的文件挑選。${mode('文件不在系統裡？改成自己輸入')}`, 1)}${doc ? matStatus(`沿用文件編號 <strong>${doc[0]}</strong>，版次 <strong>${doc[2]}</strong>。文件改版後，這裡會顯示新的版次，不用重新上傳。`) : ''}`,
+    ext: () => file(1, '外聘講師的講義不編號，只上傳留存。'),
+  }[m.src]();
+  return exDlgShell(old ? '設定教材來源' : '新增講義', old ? '這份教材是講義編碼啟用前上傳的。選了來源，系統才知道要不要編號。' : '先選來源，系統依來源決定要不要編號。',
+    `<div class="${C.grid}">
+      <fieldset><legend class="${C.fLabel}">來源<span class="${C.fReq}">*</span></legend><div class="space-y-2">${MAT_SRC.map(opt).join('')}</div></fieldset>
+      ${f('mt-name', '講義名稱', `<input id="mt-name" class="${C.fInput}" maxlength="140" placeholder="例：堆高機安全操作講義" value="${esc(m.name)}">`, '', 1)}
+      ${part}
+    </div>`,
+    `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="mat-save" class="${C.btnP}"${noCode ? ' disabled' : ''}>${m.src === 'self' ? (old ? '取得編號' : '取得編號並新增') : old ? '儲存' : '新增'}</button>`); }
+function exdMatVer() {
+  const x = matsOf(ws(CUR.id))[EXD.m.i], n = x.vers.length;
+  return exDlgShell(n ? '上傳新版' : '上傳檔案', `${esc(x.no)}　${esc(x.name)}`,
+    `<div class="${C.grid}">
+      ${x.src === 'doc' ? `<div><label class="${C.fLabel}" for="mt-rev">新的版次<span class="${C.fReq}">*</span></label><input id="mt-rev" class="${C.fInput}" maxlength="10" placeholder="例：D"><p class="${C.fHelp}">目前版次 ${esc(x.rev)}。照新版文件上印的版次填。</p></div>`
+        : matStatus(n ? `目前版次 <strong>${matRev(n - 1)}</strong>，上傳後變成 <strong>${matRev(n)}</strong>。編號 ${esc(x.no)} 不變。` : '這是第一次上傳，版次是 <strong>REV A</strong>。')}
+      ${matFileField(1, n ? '舊版會留著，可以編輯這門課的人在版本紀錄查得到；學員只看得到最新版。' : '上傳後學員就看得到這份講義。')}
+    </div>`,
+    `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="mat-ver-save" class="${C.btnP}">上傳</button>`); }
+const matKeep = () => ['name', 'no', 'rev'].forEach(k => { const n = $('#mt-' + k); if (n) EXD.m[k] = n.value; });   // 重畫視窗前，先收下已經打的字
+const matClose = (o, msg) => { EXD.kind = null; exDlg(); VIEWS.ws(CUR); (document.getElementById(o) || $('#mt-open'))?.focus({ preventScroll: true }); toast(msg); };
+Object.assign(ACT, {
+  'mat-open': el => { const i = el.dataset.i == null ? null : Number(el.dataset.i), o = i == null ? null : matsOf(ws(CUR.id))[i];
+    Object.assign(EXD, { kind: 'mat', opener: el.id || 'mt-open', m: { i, src: 'self', name: o ? o.name : '', dept: MAT_MY_DEPT, manual: false, doc: '', no: '', rev: '', file: null } }); exDlg(); $('#mt-name')?.focus(); },
+  'mat-doc-mode': () => { matKeep(); EXD.m.manual = !EXD.m.manual; exDlg(); $('#mt-mode')?.focus(); },
+  'mat-save': () => { matKeep(); const all = matsOf(ws(CUR.id)), m = EXD.m, old = m.i == null ? null : all[m.i], bad = (msg, sel) => { toast(msg); $(sel)?.focus({ preventScroll: true }); };
+    const name = m.name.trim(), now = PROTO_NOW.slice(0, 10), vers = old ? old.vers : m.file ? [{ f: m.file.name, size: m.file.size, at: now, by: PROTO_ROLE }] : [];
+    if (!name) return bad('請填講義名稱', '#mt-name');
+    let n;
+    if (m.src === 'self') { const d = MAT_DEPTS.find(x => x[0] === m.dept); if (!d[1]) return bad('這個部門還沒有部門代碼，不能取號', '#mt-dept'); n = { src: 'self', name, no: matNo(d), dept: d[0], vers: vers.slice(-1) }; d[2] += 1; }   // 補來源的舊教材：現有檔案當作 REV A
+    else if (m.src === 'doc' && !m.manual) { const doc = MAT_DOCS.find(x => x[0] === m.doc); if (!doc) return bad('請選擇程序文件', '#mt-doc'); n = { src: 'doc', name, no: doc[0], rev: doc[2], linked: true, vers: [{ f: `${doc[0]} ${doc[1]}.pdf`, size: 912384, at: now, by: '文件管理' }] }; }
+    else if (m.src === 'doc') { const no = m.no.trim(), rev = m.rev.trim(); if (!no) return bad('請填文件編號', '#mt-no'); if (!rev) return bad('請填版次', '#mt-rev'); if (!vers.length) return bad('請選擇檔案', '#mt-file'); n = { src: 'doc', name, no, rev, vers: vers.slice(-1).map(v => ({ ...v, rev })) }; }
+    else { if (!vers.length) return bad('請選擇檔案', '#mt-file'); n = { src: 'ext', name, vers }; }
+    if (old) all[m.i] = n; else all.unshift(n);
+    matClose(EXD.opener, n.src === 'self' ? `已取得編號 ${n.no}，版次 REV A${n.vers.length ? '' : '。記得回來上傳檔案'}` : n.src === 'doc' ? `已新增，沿用文件編號 ${n.no}` : '已新增，不編號'); },
+  'mat-ver-open': el => { Object.assign(EXD, { kind: 'matver', opener: el.id, m: { i: Number(el.dataset.i), file: null } }); exDlg(); $('#mt-rev, #mt-file')?.focus(); },
+  'mat-ver-save': () => { const x = matsOf(ws(CUR.id))[EXD.m.i], doc = x.src === 'doc', rev = doc ? $('#mt-rev').value.trim() : '', bad = (msg, sel) => { toast(msg); $(sel)?.focus({ preventScroll: true }); };
+    if (doc && !rev) return bad('請填新的版次', '#mt-rev'); if (!EXD.m.file) return bad('請選擇檔案', '#mt-file');
+    x.vers.push({ f: EXD.m.file.name, size: EXD.m.file.size, at: PROTO_NOW.slice(0, 10), by: PROTO_ROLE, ...(doc ? { rev } : {}) }); if (doc) x.rev = rev;
+    matClose(EXD.opener, `已上傳，版次 ${doc ? rev : matRev(x.vers.length - 1)}`); },
+  'mat-hist': el => { const st = ws(CUR.id), k = Number(el.dataset.k); st.matOpen = st.matOpen === k ? null : k; VIEWS.ws(CUR); document.querySelector(`[data-act="mat-hist"][data-k="${k}"]`)?.focus({ preventScroll: true }); },
+  'mat-dl': el => toast(`下載「${matsOf(ws(CUR.id))[Number(el.dataset.i)].name}」：不在本原型範圍`),
+  'mat-del': el => { const st = ws(CUR.id), all = matsOf(st), i = Number(el.dataset.i), x = all[i];
+    exConfirm({ title: `移除「${esc(x.name)}」？`, desc: x.src === 'self' ? `學員會看不到這份講義。編號 ${esc(x.no)} 不會再給別的講義使用。` : '學員會看不到這份教材。', ok: '移除', danger: true, opener: el.id, fn: () => { all.splice(i, 1); st.matOpen = null; VIEWS.ws(CUR); $('#mt-open')?.focus({ preventScroll: true }); toast('已移除'); } }); },
+});
+document.addEventListener('change', e => { const t = e.target, m = EXD.m; if ((EXD.kind !== 'mat' && EXD.kind !== 'matver') || !m) return;
+  if (t.id === 'mt-file') { const x = t.files[0]; if (x) m.file = { name: x.name, size: x.size }; t.value = ''; $('#mt-file-name').innerHTML = matFile(); return; }
+  if (EXD.kind !== 'mat' || !t.dataset.mt) return;
+  matKeep(); m[t.dataset.mt] = t.value; if (t.dataset.mt === 'doc' && !m.name.trim()) m.name = (MAT_DOCS.find(x => x[0] === t.value) || [])[1] || '';
+  exDlg(); document.getElementById(t.id)?.focus(); });
 
 /* 編輯視窗：比照核心 Dialog 的固定頁尾版面（layout="stickyFooter"）。改的是草稿，按「儲存」才套用並把整個單元存檔 */
 let BD = null;   // { t 類型, i 第幾個（-1＝新增）, draft, orig, errs, uploading }
