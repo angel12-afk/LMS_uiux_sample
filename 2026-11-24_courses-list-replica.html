@@ -714,26 +714,37 @@ Object.assign(C, {
 
 const USERS = [['u1', '王小明（人資部）'], ['u2', '陳怡君（訓練發展課）'], ['u3', '林志豪（職安室）'], ['u4', '張雅婷（品保部）']];
 const nextCode = () => 'C-2026-' + String(ROWS.length + 1).padStart(4, '0');
+const PX = { noRule: false, noCat: false };   // 原型專用：切換「還沒設定編號規則」「還沒有任何分類」兩種狀態
+const PX_LABEL = { noRule: ['切成「還沒設定編號規則」', '切回「已設定編號規則」'], noCat: ['切成「還沒有任何分類」', '切回「已有分類」'] };
+const INTRO_MAX = 60, CODE_RE = /^[A-Za-z0-9_-]+$/;
+const CATS = [...new Set(ROWS.map(r => r.category).filter(Boolean))].map(c => [c, c]);
+/* 欄位說明：純文字，後面可以帶一個連結（核心表單欄位要新增的能力）；連結另開分頁，表單已填的內容不會不見 */
+const helpHtml = f => { const t = f.help ? f.help() : '', l = f.helpLink && f.helpLink(); return esc(t) + (l ? `${t ? ' ' : ''}<button type="button" data-act="proto-newtab" data-t="${esc(l[1])}" class="text-primary hover:underline">${esc(l[0])}（另開分頁）</button>` : ''); };
 /* 區段與欄位：course-form-config.ts、course-master-form.ts、course-evaluation-section.ts。
-   必填只有「課程名稱」。「分類」選項是空的 —— 現況：頁面沒傳 categoryOptions。 */
+   必填只有「課程名稱」。「分類」選項來自公司的課程分類（use-course-create-form-config.tsx 的 useLmsCategories）。
+   勾選框：label 留空、文字放在勾選框右邊（核心 checkbox 的 placeholder），說明在下方。 */
 const NEW_SECTIONS = [
   { id: 'basic', icon: 'file-text', title: '基本資訊', grid: 'g22', fields: [
-    { name: 'courseName', label: '課程名稱', type: 'text', required: true, icon: 'file-text', placeholder: '例:職場安全入門', span: 2 },
-    { name: 'courseCode', label: '課程代碼', type: 'text', icon: 'hash', help: () => `留空將自動產生，下一個是 ${nextCode()}` },
-    { name: 'estimatedHours', label: '預估時數', type: 'number', icon: 'clock' },
-    { name: 'category', label: '分類', type: 'select', options: [] },
-    { name: 'isFeatured', label: '設為精選課程', type: 'checkbox' },
+    { name: 'courseName', label: '課程名稱', type: 'text', required: true, icon: 'file-text', placeholder: '例：職場安全入門', span: 2 },
+    { name: 'courseCode', label: '課程編號', type: 'text', icon: 'hash', help: () => PX.noRule ? '尚未設定課程編號規則，留空則不編號。' : `留空將自動產生，下一個是 ${nextCode()}`,
+      helpLink: () => PX.noRule && can('training.unit-config.manage') ? ['設定課程編號規則', '課程編號規則'] : null },
+    { name: 'estimatedHours', label: '預估時數（小時）', type: 'number', icon: 'clock', min: 0, max: 9999, step: 0.5, placeholder: '例：1.5', help: () => '以 0.5 小時為單位。' },
+    { name: 'category', label: '分類', type: 'select', clearable: true, get options() { return PX.noCat ? [] : CATS; },
+      help: () => !PX.noCat ? '' : can('training.category.manage') ? '還沒有分類。' : '還沒有分類，請聯絡管理員建立。',
+      helpLink: () => PX.noCat && can('training.category.manage') ? ['管理分類', '課程分類'] : null },
+    { name: 'isFeatured', label: '', checkText: '設為精選課程', type: 'checkbox', help: () => '勾選後，課程目錄會在這門課標示「精選」，學員可以用「只看精選」篩選。不影響排序。' },
   ] },
   { id: 'detail', icon: 'file-text', title: '詳細資訊', grid: 'g11', fields: [
-    { name: 'shortIntro', label: '簡短介紹', type: 'text', placeholder: '課程目錄卡上呈現的簡短描述。' },
-    { name: 'description', label: '課程說明', type: 'textarea', placeholder: '課程詳細說明(支援 Markdown)。' },
+    { name: 'shortIntro', label: '簡短介紹', type: 'text', placeholder: '一句話介紹這門課。', help: () => `已輸入 ${String(F.shortIntro || '').trim().length}／${INTRO_MAX} 字。顯示在課程預覽與課程頁。` },
+    { name: 'description', label: '課程說明', type: 'textarea', placeholder: '說明課程內容、適合對象與學習目標。' },
   ] },
   { id: 'master', icon: 'layers', title: '課程主檔', grid: 'g22', fields: [
     { name: 'revision', label: '版次', type: 'text', icon: 'history' },
     { name: 'revisionEffectiveDate', label: '版次生效日', type: 'date' },
     { name: 'revisionApprovedBy', label: '版次核准人', type: 'select', options: USERS, clearable: true, placeholder: '搜尋使用者' },
-    { name: 'defaultInstructor', label: '預設講師', type: 'select', options: USERS, clearable: true, placeholder: '搜尋使用者' },
-    { name: 'invalidatePriorRevision', label: '改版後舊版完課立即失效', type: 'checkbox', span: 2 },
+    { name: 'defaultInstructor', label: '預設講師', type: 'select', options: USERS, clearable: true, placeholder: '搜尋使用者', help: () => '只能選本公司人員。外部講師請在新增梯次時，把講師類型選「外部」再填姓名。' },
+    { name: 'invalidatePriorRevision', label: '', checkText: '改版時，要求已完課的學員重上新版', type: 'checkbox', span: 2,
+      help: () => '勾選：之後修改版次時，已完課的學員會被重新指派新版課程，原本的完課紀錄會保留。不勾選：舊版完課繼續有效，到下次複訓為止。只有修改「版次」才會觸發，修改其他內容不會。' },
     { name: 'trainingType', label: '內訓／外訓', type: 'select', options: [['internal', '內訓'], ['external', '外訓']] },
     { name: 'ttqsTrainingType', label: '訓練類型', type: 'select', clearable: true, options: [['職前訓練', '職前訓練'], ['在職訓練', '在職訓練'], ['法規訓練', '法規訓練']] },
     { name: 'difficulty', label: '課程難度', type: 'select', clearable: true, options: [['初階', '初階'], ['中階', '中階'], ['進階', '進階']] },
@@ -779,14 +790,14 @@ function controlHtml(f) {
   const v = F[f.name] ?? '';
   if (f.type === 'select') return `<div data-selbox="${f.name}">${selHtml(f)}</div>`;
   if (f.type === 'textarea') return `<textarea id="in-${f.name}" data-fin="${f.name}" rows="5" placeholder="${esc(f.placeholder || '')}" class="${C.fTextarea}">${esc(v)}</textarea>`;
-  if (f.type === 'checkbox') return `<label class="${C.fCheckLabel}"><input id="in-${f.name}" data-fin="${f.name}" type="checkbox" data-form-control class="${C.fCheck}"${v ? ' checked' : ''}><span class="${C.fCheckText}"></span></label>`;
-  return `<div class="${C.rel}">${f.icon ? `<div class="${C.fIconBox}">${ic(f.icon, C.i4)}</div>` : ''}<input id="in-${f.name}" data-fin="${f.name}" type="${f.type}"${f.numeric ? ' inputmode="numeric"' : ''}${f.min != null ? ` min="${f.min}" max="${f.max}" step="1"` : ''} placeholder="${esc(f.placeholder || '')}" value="${esc(v)}" class="${cx(C.fInput, f.icon && C.ps10)}"></div>`;
+  if (f.type === 'checkbox') return `<label class="${C.fCheckLabel}"><input id="in-${f.name}" data-fin="${f.name}" type="checkbox" data-form-control class="${C.fCheck}"${v ? ' checked' : ''}><span class="${C.fCheckText}">${esc(f.checkText || '')}</span></label>`;
+  return `<div class="${C.rel}">${f.icon ? `<div class="${C.fIconBox}">${ic(f.icon, C.i4)}</div>` : ''}<input id="in-${f.name}" data-fin="${f.name}" type="${f.type}"${f.numeric ? ' inputmode="numeric"' : ''}${f.min != null ? ` min="${f.min}" max="${f.max}" step="${f.step || 1}"` : ''} placeholder="${esc(f.placeholder || '')}" value="${esc(v)}" class="${cx(C.fInput, f.icon && C.ps10)}"></div>`;
 }
 function fieldHtml(f) {
   const show = !f.show || f.show(F);
   return `<div id="field-${f.name}" data-field="${f.name}" class="${f.span === 2 ? C.span2 : ''}"${show ? '' : ' hidden'}><div class="${f.span === 2 ? C.span2 : C.span1}">` +
-    `<label for="in-${f.name}" class="${C.fLabel}">${esc(f.label)}${f.required ? `<span class="${C.fReq}" aria-hidden="true">*</span>` : ''}</label>${controlHtml(f)}` +
-    `<p data-err role="alert" class="${C.fErr}" hidden></p>${f.help ? `<p data-help class="${C.fHelp}">${esc(f.help())}</p>` : ''}</div></div>`;
+    `${f.label || f.required ? `<label for="in-${f.name}" class="${C.fLabel}">${esc(f.label)}${f.required ? `<span class="${C.fReq}" aria-hidden="true">*</span>` : ''}</label>` : ''}${controlHtml(f)}` +
+    `<p data-err role="alert" class="${C.fErr}" hidden></p>${f.help ? `<p data-help class="${C.fHelp}"${helpHtml(f) ? '' : ' hidden'}>${helpHtml(f)}</p>` : ''}</div></div>`;
 }
 function snHtml() {
   return NEW_SECTIONS.map(s => {
@@ -807,7 +818,7 @@ VIEWS.new = () => {
           <a href="#" data-go="/training" class="${C.fhBack}">${ic('arrow-left', C.i4)}返回課程清單</a>
           <div class="${C.fhRow}">
             <div class="${C.fhIcon}" style="background-color:color-mix(in srgb, #004896 12%, transparent)"><span style="color:#004896">${ic('graduation-cap', C.i6)}</span></div>
-            <div class="${C.fhBody}"><h1 class="${C.fhTitle}">建立課程</h1><p class="${C.fhDesc}">填寫課程基本資料,建立後於編輯器新增內容。</p></div>
+            <div class="${C.fhBody}"><h1 class="${C.fhTitle}">建立課程</h1><p class="${C.fhDesc}">填寫課程基本資料，建立後於編輯器新增內容。</p></div>
           </div>
         </div>
       </div></div>
@@ -841,17 +852,23 @@ function setErr(name, msg) {
   if (msg) NU.errors[name] = msg; else delete NU.errors[name];
   const wrap = $('#field-' + name), p = wrap.querySelector('[data-err]'), help = wrap.querySelector('[data-help]');
   p.textContent = msg || ''; p.hidden = !msg;
-  if (help) help.hidden = !!msg;             // 有錯誤時不顯示 help
+  if (help) help.hidden = !!msg || !help.innerHTML;   // 有錯誤時不顯示 help；沒有內容也不佔一行
   const input = wrap.querySelector('input:not([type=checkbox])');
   if (input) C.fInputErr.split(' ').forEach(c => input.classList.toggle(c, !!msg));
 }
 function syncNew(changed) {
   NEW_FIELDS.filter(f => f.show).forEach(f => { $('#field-' + f.name).hidden = !f.show(F); });
+  if (changed) { const f = fieldOf(changed), p = document.querySelector(`#field-${changed} [data-help]`); if (f && f.help && p) { p.innerHTML = helpHtml(f); if (!NU.errors[changed]) p.hidden = !p.innerHTML; } }   // 說明會跟著內容變（字數）
   if (changed && NU.errors[changed]) { setErr(changed, ''); $('#sn').innerHTML = snHtml(); }
 }
 function submitNew() {
   Object.keys(NU.errors).forEach(n => setErr(n, ''));
   if (!String(F.courseName || '').trim()) setErr('courseName', '此欄位為必填');
+  const code = String(F.courseCode || '').trim(), hrs = String(F.estimatedHours ?? '').trim();
+  if (code && !CODE_RE.test(code)) setErr('courseCode', '課程編號只能用英文、數字、-、_');
+  else if (code.length > 64) setErr('courseCode', '最多 64 字');
+  if (hrs && !(Number(hrs) >= 0 && Number(hrs) <= 9999 && Number.isInteger(Number(hrs) * 2))) setErr('estimatedHours', '請以 0.5 小時為單位，例如 1、1.5、2');
+  if (String(F.shortIntro || '').trim().length > INTRO_MAX) setErr('shortIntro', `簡短介紹不可超過 ${INTRO_MAX} 個字`);
   if (Number(F.retrainingMonths) > 0 && F.retrainingBasis === 'fixed_date') {
     const v = String(F.retrainingFixedMmdd || '');
     if (!v) setErr('retrainingFixedMmdd', '複訓起算為「每年固定日」時必須填寫固定日');
@@ -892,6 +909,7 @@ document.addEventListener('input', e => {
   const d = e.target.dataset || {};
   if (d.selInput) { NU.q = e.target.value; refreshSel(d.selInput, true); }
   if (d.fin) { F[d.fin] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; syncNew(d.fin); }
+  if (d.count) $('#' + d.count).textContent = e.target.value.trim().length;
 });
 document.addEventListener('click', e => {
   const n = e.target.dataset && e.target.dataset.selInput;
@@ -1213,7 +1231,7 @@ VIEWS.new = cur => {
   const missing = steps.filter(s => s.required && !s.done);
   const body = {
     /* 沿用建立課程表單的全部欄位（NEW_SECTIONS／fieldHtml 不變），四個區段依序排在同一步 */
-    basic: () => `<form id="form-template-form" novalidate class="space-y-8"><div id="sn" hidden></div>${NEW_SECTIONS.map(s => `<fieldset id="form-section-${s.id}"><legend class="${C.secH2} mb-4"><span class="${C.secIcon}" style="background-color:color-mix(in srgb, #004896 8%, transparent)"><span style="color:#004896">${ic(s.icon, C.i4)}</span></span>${s.title}</legend>
+    basic: () => `<form id="form-template-form" novalidate class="space-y-8"><div id="sn" hidden></div><p class="text-xs text-muted-foreground">${note('T20', '測試回饋 11 項：課程編號統一名稱與字元限制、時數單位、分類空狀態、勾選框說明、簡短介紹字數、外部講師說明')}原型專用：${['noRule', 'noCat'].map(k => `<button type="button" id="px-${k}" data-act="px-toggle" data-k="${k}" class="text-primary underline">${PX_LABEL[k][+PX[k]]}</button>`).join('・')}</p>${NEW_SECTIONS.map(s => `<fieldset id="form-section-${s.id}"><legend class="${C.secH2} mb-4"><span class="${C.secIcon}" style="background-color:color-mix(in srgb, #004896 8%, transparent)"><span style="color:#004896">${ic(s.icon, C.i4)}</span></span>${s.title}</legend>
       <div class="${cx(C.grid, C[s.grid])}">${s.fields.map(fieldHtml).join('')}</div></fieldset>`).join('')}</form>`,
     content: () => `<div class="space-y-4"><p class="text-sm font-medium text-foreground">${summary.content}</p>
       ${done.units ? `<ul class="divide-y divide-border rounded-lg border border-border">${st.units.filter(u => u.saved).map(u => `<li class="flex items-center gap-3 px-3 py-2 text-sm text-foreground">${ic('file-text', 'h-4 w-4 shrink-0 text-muted-foreground')}<span class="min-w-0 flex-1 break-words">${esc(u.title)}</span><span class="${C.muted}">${u.blocks.length} 個區塊</span></li>`).join('')}</ul>` : ''}
@@ -1256,6 +1274,8 @@ VIEWS.new = cur => {
 };
 Object.assign(ACT, {
   'wz-toggle': () => { WZ.open = !WZ.open; VIEWS.new(CUR); },
+  'px-toggle': el => { const k = el.dataset.k; PX[k] = !PX[k]; if (k === 'noCat') { F.category = ''; refreshSel('category'); } ['courseCode', 'category'].forEach(n => syncNew(n)); el.textContent = PX_LABEL[k][+PX[k]]; },
+  'proto-newtab': el => toast(`原型：這裡會另開分頁到「${el.dataset.t}」設定頁，回來後這個欄位會自動更新`),
   'wz-close': () => { const had = !!CUR.id; WZ.back = null; if (had) wzLeave(CUR.id); go(R_LIST); if (had) toast('課程保持草稿；其餘設定可在課程頁繼續'); },
   'wz-builder': () => { WZ.back = CUR.id; go(builderPath(CUR.id)); },
   'wz-publish': () => { const r = course(CUR.id); r.isPublished = 1; WZ.back = null; wzLeave(r.id); go(wsPath(r.id)); toast('課程已上架'); },
@@ -1269,7 +1289,7 @@ Object.assign(ACT, {
     if (ROWS.length > before) { const id = ROWS[ROWS.length - 1].id; WZ.formFor = id; go(wzPath(id, 'content')); toast('課程已建立（草稿），接著設定課程內容'); }
   },
 });
-['wz-toggle', 'wz-close', 'wz-builder', 'wz-publish', 'wz-save'].forEach(a => NO_RENDER.add(a));
+['wz-toggle', 'wz-close', 'wz-builder', 'wz-publish', 'wz-save', 'px-toggle', 'proto-newtab'].forEach(a => NO_RENDER.add(a));
 
 /* ══ 3. 課程工作區（DetailTemplate；從課程工作台進來＝管理視角）══ */
 const wsPath = (id, tab) => `${R_LIST}/${encodeURIComponent(id)}${tab ? '?tab=' + tab : ''}`;
@@ -1311,9 +1331,9 @@ const formBtns = t => `<div class="flex items-center justify-end gap-3 pt-4"><bu
 const dlRow = (k, v) => `<div><dt class="${C.muted}">${k}</dt><dd class="mt-0.5 font-medium text-foreground">${v}</dd></div>`;
 function introPanel(r, st) {
   if (st.editing === 'intro') return `<section class="${C.card} p-4 sm:p-6"><div class="flex items-center gap-2 mb-4"><h2 class="${C.h2}">編輯課程介紹</h2>${note('§5.6', '就地切成表單；原「設定›基本資料」併入這裡（同一支 updateCourse）')}</div>
-    <div class="${cx(C.grid, C.g22)}"><div class="${C.span2}">${fld('課程名稱', r.courseName)}</div>${fld('課程代碼', r.id)}${fld('預估時數', r.estimatedHours || '', 'number')}<div class="${C.span2}"><label class="${C.fLabel}">簡短介紹</label><input class="${C.fInput}" placeholder="課程目錄卡上呈現的簡短描述。"></div><div class="${C.span2}"><label class="${C.fLabel}">課程介紹</label><textarea rows="5" class="${C.fTextarea}" placeholder="課程詳細說明（支援 Markdown）。">${esc(r.description || '')}</textarea></div></div>${formBtns('課程介紹')}</section>`;
+    <div class="${cx(C.grid, C.g22)}"><div class="${C.span2}">${fld('課程名稱', r.courseName)}</div>${fld('課程編號', r.id)}<div><label for="ci-hours" class="${C.fLabel}">預估時數（小時）</label><input id="ci-hours" type="number" min="0" max="9999" step="0.5" placeholder="例：1.5" value="${esc(r.estimatedHours || '')}" class="${C.fInput}"><p class="${C.fHelp}">以 0.5 小時為單位。</p></div><div class="${C.span2}"><label for="ci-intro" class="${C.fLabel}">簡短介紹</label><input id="ci-intro" data-count="ci-intro-count" class="${C.fInput}" placeholder="一句話介紹這門課。"><p class="${C.fHelp}">已輸入 <span id="ci-intro-count">0</span>／${INTRO_MAX} 字。顯示在課程預覽與課程頁。</p></div><div class="${C.span2}"><label class="${C.fLabel}">課程介紹</label><textarea rows="5" class="${C.fTextarea}" placeholder="說明課程內容、適合對象與學習目標。">${esc(r.description || '')}</textarea></div></div>${formBtns('課程介紹')}</section>`;
   return `<section class="${C.card} p-4 sm:p-6 space-y-4"><h2 class="${C.h2}">課程介紹</h2><p class="text-sm text-foreground whitespace-pre-line">${esc(r.description || '尚未填寫課程介紹。')}</p>
-    <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm border-t border-border pt-4">${dlRow('課程代碼', esc(r.id))}${dlRow('預估時數', r.estimatedHours ? r.estimatedHours + ' 小時' : '—')}${dlRow('分類', esc(r.category || '—'))}</dl></section>`;
+    <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm border-t border-border pt-4">${dlRow('課程編號', esc(r.id))}${dlRow('預估時數', r.estimatedHours ? r.estimatedHours + ' 小時' : '—')}${dlRow('分類', esc(r.category || '—'))}</dl></section>`;
 }
 function masterPanel(r, st) {
   const v = [['版次', '1'], ['版次生效日', '2026-01-01'], ['預設講師', '王小明'], ['風險等級', '低'], ['複訓週期（月）', '0'], ['評核方式', '線上測驗']];
