@@ -2426,8 +2426,8 @@ const MAT_VIEW_MAX = 20 * 1024 * 1024;   // 超過就不提供線上看（後端
 const matCur = m => m.vers[m.vers.length - 1];
 /* core＝這份程序文件在文件管理設的下載限制（view_only 不提供下載、watermark 下載要加浮水印）。有限制時這裡也不給下載，對所有人都一樣，包括可以編輯課程的人 */
 const matCanDl = m => !m.core && !!m.dl;
-const matCanView = m => !!m.vers.length && matViewable(matCur(m).f) && m.core !== 'watermark';
-const matCoreText = m => `文件管理設為${m.core === 'watermark' ? '下載要加浮水印' : '不提供下載'}。這裡不能下載，${matCanView(m) ? '只能線上看' : '也不能線上看'}`;
+const matCanView = m => !!m.vers.length && matViewable(matCur(m).f) && (!m.core || m.core === 'view_only');   // watermark、classified（分級不可下載）都不提供線上看
+const matCoreText = m => `${{ watermark: '文件管理設為下載要加浮水印', classified: '文件管理的分級設為不可下載' }[m.core] || '文件管理設為不提供下載'}。這裡不能下載，${matCanView(m) ? '只能線上看' : '也不能線上看'}`;
 const matSeen = m => m.vers.length && (!!m.core || m.dl || matViewable(matCur(m).f));   // 學員看不看得到；文件管理有下載限制的照樣列出
 /* 上架前檢查補的三項（公司設定開啟時才檢查） */
 const matChecks = r => { const k = MAT_SET.chk, st = wsx(r.id), all = matsOf(st), noFile = all.filter(m => m.src === 'self' && !m.vers.length).length, noGoal = st.units.filter(u => u.saved && !(u.goal || '').trim()).length, fmt = all.filter(m => m.vers.length && matBadFmt(m.vers[m.vers.length - 1].f)).length;
@@ -2503,16 +2503,17 @@ function exdMatView() {
   const tb = (id, act, label, off) => `<button type="button" id="${id}" data-act="${act}"${off ? ' disabled' : ''} class="${C.btnS}">${label}</button>`;
   const body = v.state === 'loading' ? box(`<span role="status" class="inline-flex items-center gap-2">${ic('loader-2', 'h-4 w-4 animate-spin')}載入中…</span>`)
     : v.state === 'toolarge' ? box(`<p role="alert" class="text-foreground">這份檔案超過 20 MB，沒辦法在頁面上看。</p>${canEdit() ? '<p>請把檔案壓縮到 20 MB 以內再上傳新版。</p>' : ''}`)
+    : v.state === 'bad' ? box(`<p role="alert" class="text-foreground">這份檔案沒辦法在頁面上看。</p>${canEdit() ? '<p>請重新上傳正確的 PDF 或 MP4。</p>' : ''}`)
     : v.state === 'error' ? box(`<p role="alert" class="text-foreground">載入失敗，請再試一次。</p><button type="button" id="mv-retry" data-act="mv-retry" class="${C.btnS}">${ic('refresh-cw', C.i4)}重試</button>`)
-    : video ? `<div class="aspect-video w-full rounded-lg bg-black flex flex-col items-center justify-center gap-2 text-sm text-white">${ic('film', 'h-5 w-5')}<span>影片播放器（示意）</span><span class="text-xs">用瀏覽器內建的播放控制，可以拖動進度條；不顯示下載選項</span></div>`
+    : video ? `<div class="aspect-video w-full rounded-lg bg-black flex flex-col items-center justify-center gap-2 text-sm text-white">${ic('film', 'h-5 w-5')}<span>影片播放器（示意）</span><span class="text-xs">用瀏覽器內建的播放控制，可以拖動進度條；Chrome 和 Edge 不顯示下載選項</span></div>`
     : `<div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">${tb('mv-prev', 'mv-prev', '上一頁', v.page <= 1)}<span id="mv-page" aria-live="polite" class="text-sm text-foreground tabular-nums">第 ${v.page} 頁，共 ${v.pages} 頁</span>${tb('mv-next', 'mv-next', '下一頁', v.page >= v.pages)}</div>
         <div class="flex items-center gap-2">${tb('mv-zoom-out', 'mv-zoom-out', '縮小', v.zoom <= 50)}<span aria-live="polite" class="text-sm text-foreground tabular-nums">${v.zoom}%</span>${tb('mv-zoom-in', 'mv-zoom-in', '放大', v.zoom >= 200)}</div></div>
       <div class="rounded-lg border border-border bg-muted overflow-auto p-3" style="max-height:60vh" tabindex="0" role="region" aria-label="文件內容，可捲動">
         <div class="mx-auto bg-card shadow-sm flex items-center justify-center text-sm text-muted-foreground" style="width:${v.zoom}%;aspect-ratio:210/297">第 ${v.page} 頁（示意）</div></div>`;
   const only = m.core || (!canEdit() && !matCanDl(m)) ? '　這份教材只能在頁面上看，不提供下載。' : '';
-  return exDlgShell(esc(m.name), `${esc(f.f)}・${ntSize(f.size)}${only}${note('教材-6', '線上觀看：只支援 PDF 和 MP4，檔案 20 MB 以內。畫面上沒有下載和列印鈕；PDF 可以換頁和縮放（左右鍵也能換頁），影片用瀏覽器內建的播放控制。按 Esc 或「關閉」離開，焦點回到原本的「線上觀看」鈕。做得到的是：畫面上沒有下載入口、下載請求被擋；擋不住截圖、翻拍和瀏覽器的開發者工具')}`, body,
-    `${v.state === 'ready' ? `<button type="button" id="mv-fail" data-act="mv-fail" class="${C.btnG}">示意：模擬載入失敗</button>` : ''}<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">關閉</button>`, 'max-w-4xl');
+  return exDlgShell(esc(m.name), `${esc(f.f)}・${ntSize(f.size)}${only}${note('教材-6', '線上觀看：只支援 PDF 和 MP4，檔案 20 MB 以內。畫面上沒有下載和列印鈕；PDF 可以換頁和縮放（左右鍵也能換頁），影片用瀏覽器內建的播放控制（Chrome 和 Edge 不顯示下載選項，其他瀏覽器仍然可以另存）。檔案內容不是真的 PDF 或 MP4 時，顯示「這份檔案沒辦法在頁面上看」，沒有重試鈕。按 Esc 或「關閉」離開，焦點回到原本的「線上觀看」鈕。做得到的是：畫面上沒有下載入口、下載請求被擋；擋不住截圖、翻拍和瀏覽器的開發者工具')}`, body,
+    `${v.state === 'ready' ? `<button type="button" id="mv-fail" data-act="mv-fail" class="${C.btnG}">示意：模擬載入失敗</button><button type="button" id="mv-bad" data-act="mv-bad" class="${C.btnG}">示意：模擬檔案內容不符</button>` : ''}<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">關閉</button>`, 'max-w-4xl');
 }
 document.addEventListener('keydown', e => { if (EXD.kind !== 'matview' || EXD.v.state !== 'ready' || mvVideo()) return;   // 影片的左右鍵留給播放器
   const at = document.activeElement && document.activeElement.id || 'exd-cancel';   // 用鍵盤換頁時焦點留在原地
@@ -2552,6 +2553,7 @@ Object.assign(ACT, {
   'mat-view': el => { Object.assign(EXD, { kind: 'matview', opener: el.id, v: { i: Number(el.dataset.i), state: 'loading', page: 1, pages: 12, zoom: 100 } }); mvDraw('exd-cancel'); mvLoad(); },
   'mv-retry': () => { EXD.v.state = 'loading'; mvDraw('exd-cancel'); mvLoad(); },
   'mv-fail': () => { EXD.v.state = 'error'; mvDraw('mv-retry'); },
+  'mv-bad': () => { EXD.v.state = 'bad'; mvDraw('exd-cancel'); },   // 副檔名是 PDF 或 MP4、內容不是：後端拒絕，重試沒有用
   'mv-prev': () => mvStep('page', -1, 'mv-prev', 'mv-next'), 'mv-next': () => mvStep('page', 1, 'mv-next', 'mv-prev'),
   'mv-zoom-out': () => mvStep('zoom', -1, 'mv-zoom-out', 'mv-zoom-in'), 'mv-zoom-in': () => mvStep('zoom', 1, 'mv-zoom-in', 'mv-zoom-out'),
   'mat-dl': el => toast(`下載「${matsOf(ws(CUR.id))[Number(el.dataset.i)].name}」：不在本原型範圍`),
