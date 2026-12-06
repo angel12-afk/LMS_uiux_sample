@@ -2390,18 +2390,25 @@ const MAT_DOCS = [['QP-07-03', '堆高機作業管理程序', 'C'], ['WI-MF-012'
 const MAT_EXT = ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'xls', 'xlsx', 'mp4'];
 /* 第 1 包（教材上架流程，2026-12-06）：示意公司的學習設定。正式程式放在學習設定頁；標準版的預設是 0、開啟、關閉（等於現在的行為），這裡前兩項先用這家企業的值 */
 /* 公司層設定（正式程式存在學習設定）。MAT_DEF＝系統預設，等於現在的行為；MAT_SET＝這家公司目前的值（示意：已開啟講義編碼、期限 7 天、預設不開放下載） */
-const MAT_DEF = { coding: false, pattern: '{dept_code}-{seq:03}', deadlineDays: 0, defaultDl: true, chk: { noFile: false, noGoal: false, noAssess: false, format: false } };
-const MAT_SET = { coding: true, pattern: '{dept_code}-{seq:03}', deadlineDays: 7, defaultDl: false, chk: { noFile: false, noGoal: false, noAssess: false, format: false } };
-const MAT_PAT_OK = p => { const rest = p.replace(/\{dept_code\}/g, '').replace(/\{seq(:0[1-9])?\}/g, ''); return p.length <= 80 && p.includes('{dept_code}') && /\{seq(:0[1-9])?\}/.test(p) && !/[{}\s]/.test(rest); };   // 兩個佔位符都要有；流水號可寫 {seq:03} 指定位數；不能有別的大括號或空白
-const matFmt = (code, n, p = MAT_SET.pattern) => p.replace(/\{dept_code\}/g, code).replace(/\{seq(?::0([1-9]))?\}/g, (_, w) => String(n).padStart(Number(w) || 0, '0'));
+const MAT_DEF = { coding: false, deadlineDays: 0, defaultDl: true, chk: { noFile: false, noGoal: false, noAssess: false, format: false } };
+const MAT_SET = { coding: true, deadlineDays: 7, defaultDl: false, chk: { noFile: false, noGoal: false, noAssess: false, format: false } };
+/* 講義編號由「設定 › 編碼原則」的講義規則決定（N3，2026-12-07 定案）：沒有啟用的規則，自編講義不能建立；恰好一條才算得出預計編號；兩條以上只說「儲存後取得編號」。講義一律不能手填編號 */
+const matRules = () => NR.rules.filter(r => r.target === 'Handout' && r.enabled);
+const matFmt = (code, n) => { const r = nrActive('Handout'); return r ? r.parts.map(([t, v]) => t === 'lit' ? v : t === 'tok' ? (v === 'DEPT' ? code : NR_SAMPLE[v]) : String(n).padStart(v, '0')).join('') : ''; };
+const matFull = d => { const r = nrActive('Handout'); return !!r && d[2] + 1 > nrMax(r); };   // 這個部門的流水號用完了：擋下，不自動加位數
+const matNoRule = id => `<div id="${id}" role="alert" class="rounded-lg border border-border bg-warning-light p-3 text-sm text-warning-on-surface">尚未設定講義編碼原則，自編講義還不能建立。${can(NR_MANAGE) ? `<button type="button" id="${id}-go" data-act="proto-newtab" data-t="編碼原則" class="underline font-medium">前往編碼原則（另開分頁）</button>` : '請洽有「管理訓練編號規則」權限的人到編碼原則頁設定。'}</div>`;
+const matSelf = d => { const n = matRules().length, tail = '編號取得後不能更改；移除講義也不會把號碼讓給別的講義。';
+  if (!n) return matNoRule('mt-norule');
+  if (matFull(d)) return `<p id="mt-full" role="alert" class="${C.fErr}">${esc(d[0])}的講義流水號已用完，請管理者到編碼原則頁新增規則或加長位數。</p>`;
+  return matStatus(n > 1 ? `儲存後取得編號，版次 <strong>REV A</strong>。${tail}` : `儲存後取得編號 <strong>${matNo(d)}</strong>，版次 <strong>REV A</strong>。${tail}`); };
 const matVideo = f => /\.(mp4|m4v|webm|ogv|ogg|mov|avi|wmv|mkv)$/i.test(f);
 const matBadFmt = f => /\.pptx?$/i.test(f) || (matVideo(f) && !/\.mp4$/i.test(f));   // 簡報檔，或 MP4 以外的影片
 const matViewable = f => ['pdf', 'mp4'].includes((f.split('.').pop() || '').toLowerCase());   // 只有 PDF 和影片能在頁面上看
 const matRev = i => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return 'REV ' + s; };   // 0→A、25→Z、26→AA（同核心的版次格式）
-const matNo = d => matFmt(d[1], d[2] + 1);   // 部門代碼-三位流水號；超過 999 變四位
+const matNo = d => matFmt(d[1], d[2] + 1);   // 依講義規則的樣式；預設是部門代碼-四位流水號
 const matsOf = st => st.mats || (st.mats = st.units.length ? [
-  { src: 'self', name: '堆高機安全操作講義', no: 'MF-011', dept: '製造部', vers: [{ f: '堆高機安全操作講義_A.pdf', size: 2411724, at: '2026-10-02', by: '陳志明' }, { f: '堆高機安全操作講義_B.pdf', size: 2621440, at: '2026-11-18', by: '陳志明' }] },
-  { src: 'self', name: '每日點檢表填寫說明', no: 'MF-012', dept: '製造部', vers: [] },   // 已取號，檔案還沒上傳
+  { src: 'self', name: '堆高機安全操作講義', no: 'MF-0011', dept: '製造部', vers: [{ f: '堆高機安全操作講義_A.pdf', size: 2411724, at: '2026-10-02', by: '陳志明' }, { f: '堆高機安全操作講義_B.pdf', size: 2621440, at: '2026-11-18', by: '陳志明' }] },
+  { src: 'self', name: '每日點檢表填寫說明', no: 'MF-0012', dept: '製造部', vers: [] },   // 已取號，檔案還沒上傳
   { src: 'doc', name: '堆高機作業管理程序', no: 'QP-07-03', rev: 'C', linked: true, core: 'view_only', vers: [{ f: 'QP-07-03 堆高機作業管理程序.pdf', size: 912384, at: '2026-09-15', by: '文件管理' }] },
   { src: 'ext', name: '職安法規重點整理', vers: [{ f: '職安法規重點整理.pdf', size: 1572864, at: '2026-11-25', by: '林怡君' }] },
   { src: '', name: '舊版上課簡報', vers: [{ f: '上課簡報_2025.pptx', size: 5242880, at: '2025-06-10', by: '陳志明' }] },   // 講義編碼啟用前上傳的
@@ -2463,8 +2470,8 @@ function exdMat() {
   const file = (req, help) => old ? `<div><p class="${C.fLabel}">檔案</p><p class="text-sm text-foreground">${esc(old.vers[old.vers.length - 1].f)}</p><p class="${C.fHelp}">沿用已經上傳的檔案。</p></div>` : matFileField(req, help);
   const mode = label => `<button type="button" id="mt-mode" data-act="mat-doc-mode" class="text-primary underline">${label}</button>`;
   const part = {
-    self: () => `${f('mt-dept', '編寫部門', `<select id="mt-dept" data-mt="dept" class="${C.fInput}"${noCode ? ' aria-invalid="true" aria-describedby="mt-dept-err"' : ''}>${MAT_DEPTS.map(x => `<option value="${x[0]}"${x[0] === m.dept ? ' selected' : ''}>${x[0]}（${x[1] || '還沒有部門代碼'}）</option>`).join('')}</select>`, '預設是你所屬的部門，可以改。編號用這個部門的代碼，每個部門各自從 001 往下編。', 1)}
-      ${noCode ? `<p id="mt-dept-err" role="alert" class="${C.fErr}">「${esc(d[0])}」還沒有部門代碼，不能取號。請人資先在部門資料補上代碼，或改選別的部門。</p>` : matStatus(`儲存後取得編號 <strong>${matNo(d)}</strong>，版次 <strong>REV A</strong>。編號取得後不能更改；移除講義也不會把號碼讓給別的講義。`)}
+    self: () => `${f('mt-dept', '編寫部門', `<select id="mt-dept" data-mt="dept" class="${C.fInput}"${noCode ? ' aria-invalid="true" aria-describedby="mt-dept-err"' : ''}>${MAT_DEPTS.map(x => `<option value="${x[0]}"${x[0] === m.dept ? ' selected' : ''}>${x[0]}（${x[1] || '還沒有部門代碼'}）</option>`).join('')}</select>`, '預設是你所屬的部門，可以改。編號用這個部門的代碼，每個部門各自編流水號。', 1)}
+      ${noCode ? `<p id="mt-dept-err" role="alert" class="${C.fErr}">「${esc(d[0])}」還沒有部門代碼，不能取號。請人資先在部門資料補上代碼，或改選別的部門。</p>` : matSelf(d)}
       ${file(0, '可以先不上傳：先取得編號寫在講義封面，之後再回來上傳。還沒上傳檔案的講義，學員看不到。')}`,
     doc: () => m.manual
       ? `<div class="${cx(C.grid, C.g22)}">${f('mt-no', '文件編號', `<input id="mt-no" class="${C.fInput}" maxlength="40" placeholder="例：QP-07-03" value="${esc(m.no)}">`, '', 1)}${f('mt-rev', '版次', `<input id="mt-rev" class="${C.fInput}" maxlength="10" placeholder="例：C" value="${esc(m.rev)}">`, '', 1)}</div><p class="${C.fHelp}">照文件上印的編號與版次填。${mode('改從文件管理挑選')}</p>${file(1, '上傳這份程序文件。文件改版時，回到清單用「上傳新版」換檔案並填新的版次。')}`
@@ -2477,7 +2484,7 @@ function exdMat() {
       ${f('mt-name', '講義名稱', `<input id="mt-name" class="${C.fInput}" maxlength="140" placeholder="例：堆高機安全操作講義" value="${esc(m.name)}">`, '', 1)}
       ${part}
     </div>`,
-    `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="mat-save" class="${C.btnP}"${noCode ? ' disabled' : ''}>${m.src === 'self' ? (old ? '取得編號' : '取得編號並新增') : old ? '儲存' : '新增'}</button>`); }
+    `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="mat-save" class="${C.btnP}"${noCode || (m.src === 'self' && (!matRules().length || matFull(d))) ? ' disabled' : ''}>${m.src === 'self' ? (old ? '取得編號' : '取得編號並新增') : old ? '儲存' : '新增'}</button>`); }
 /* ── 線上觀看（T26b-2）：核心 Dialog 加大（比照核心 AttachmentLightbox 的 max-w-4xl）。檔案由檢視器取回內容再畫出來，畫面上沒有下載和列印 ── */
 const mvVideo = () => /\.mp4$/i.test(matCur(matsOf(ws(CUR.id))[EXD.v.i]).f);
 const mvDraw = (id, alt) => { exDlg(); const n = document.getElementById(id); (n && !n.disabled ? n : document.getElementById(alt) || $('#exd-cancel'))?.focus({ preventScroll: true }); };   // 重畫後把焦點放回剛才按的鈕；那顆鈕停用了就換旁邊那顆
@@ -2524,7 +2531,7 @@ Object.assign(ACT, {
     const name = m.name.trim(), now = PROTO_NOW.slice(0, 10), vers = old ? old.vers : m.file ? [{ f: m.file.name, size: m.file.size, at: now, by: PROTO_ROLE }] : [];
     if (!name) return bad('請填講義名稱', '#mt-name');
     let n;
-    if (m.src === 'self') { const d = MAT_DEPTS.find(x => x[0] === m.dept); if (!d[1]) return bad('這個部門還沒有部門代碼，不能取號', '#mt-dept'); n = { src: 'self', name, no: matNo(d), dept: d[0], vers: vers.slice(-1) }; d[2] += 1; }   // 補來源的舊教材：現有檔案當作 REV A
+    if (m.src === 'self') { const d = MAT_DEPTS.find(x => x[0] === m.dept); if (!d[1]) return bad('這個部門還沒有部門代碼，不能取號', '#mt-dept'); if (!matRules().length) return bad('尚未設定講義編碼原則，自編講義還不能建立', '#mt-dept'); if (matFull(d)) return bad('這個部門的講義流水號已用完', '#mt-dept'); n = { src: 'self', name, no: matNo(d), dept: d[0], vers: vers.slice(-1) }; d[2] += 1; }   // 補來源的舊教材：現有檔案當作 REV A
     else if (m.src === 'doc' && !m.manual) { const doc = MAT_DOCS.find(x => x[0] === m.doc); if (!doc) return bad('請選擇程序文件', '#mt-doc'); n = { src: 'doc', name, no: doc[0], rev: doc[2], linked: true, vers: [{ f: `${doc[0]} ${doc[1]}.pdf`, size: 912384, at: now, by: '文件管理' }] }; }
     else if (m.src === 'doc') { const no = m.no.trim(), rev = m.rev.trim(); if (!no) return bad('請填文件編號', '#mt-no'); if (!rev) return bad('請填版次', '#mt-rev'); if (!vers.length) return bad('請選擇檔案', '#mt-file'); n = { src: 'doc', name, no, rev, vers: vers.slice(-1).map(v => ({ ...v, rev })) }; }
     else { if (!vers.length) return bad('請選擇檔案', '#mt-file'); n = { src: 'ext', name, vers }; }
@@ -2648,7 +2655,10 @@ const msTail = (id, hint, k) => `${MS.err[k] ? `<p id="${id}-err" role="alert" c
 const msDesc = (id, k) => `aria-describedby="${MS.err[k] ? id + '-err ' : ''}${id}-hint ${id}-src"${MS.err[k] ? ' aria-invalid="true"' : ''}`;
 const msCheck = (id, k, label, hint) => `<div class="space-y-1"><label class="${C.fCheckLabel}"><input type="checkbox" id="${id}" data-mset="${k}"${msGet(msDraft(), k) ? ' checked' : ''} ${msDesc(id, k)} class="${C.fCheck}"><span class="${C.fCheckText}">${label}</span></label>${msTail(id, hint, k)}</div>`;
 const msInput = (id, k, label, attrs, hint, w) => `<div class="space-y-1.5"><label for="${id}" class="block text-sm font-medium text-foreground">${label}</label><input id="${id}" data-mset="${k}" value="${esc(String(msGet(msDraft(), k)))}" ${attrs} ${msDesc(id, k)} class="${C.fInput.replace('w-full', w)}">${msTail(id, hint, k)}</div>`;
-const msExample = () => { const d = msDraft(), mf = MAT_DEPTS.find(x => x[0] === '製造部'); return MAT_PAT_OK(d.pattern) ? `例：製造部（代碼 ${mf[1]}）的下一份講義會是 <strong class="font-medium text-foreground">${esc(matFmt(mf[1], mf[2] + 1, d.pattern))}</strong>。` : ''; };
+const msRule = () => { const rs = matRules(), r = nrActive('Handout'), mf = MAT_DEPTS.find(x => x[0] === '製造部'), go = t => `<a href="#" id="ms-rule-go" data-go="${NR_ROUTE}" class="underline font-medium">${t}</a>`;
+  return `<div id="ms-rule" class="rounded-lg border border-border ${r ? 'bg-muted text-foreground' : 'bg-warning-light text-warning-on-surface'} p-3 text-sm space-y-1">${r
+    ? `<p>講義編碼原則：<span class="font-mono">${esc(nrPattern(r.parts))}</span>${rs.length > 1 ? `（另有 ${rs.length - 1} 條啟用的規則，依條件與優先序套用）` : mf && !matFull(mf) ? `（例：製造部的下一份講義會是 <strong class="font-medium">${esc(matNo(mf))}</strong>）` : ''}${note('設定-2', '2026-12-07 定案：編號樣式不在這一頁設定，改到「編碼原則」頁（和課程、測驗的規則放在一起）。這裡只顯示目前的樣式。沒有啟用的規則時，自編講義不能建立；程序文件和外聘講師講義不受影響。能開這個開關的人不一定能管理編碼原則，沒有權限的人看到的是「請洽…」那句話')}</p>${can(NR_MANAGE) ? `<p>${go('到編碼原則頁修改')}</p>` : ''}`
+    : `<p>尚未設定講義編碼原則，自編講義還不能建立；程序文件和外聘講師講義不受影響。${note('設定-2', '2026-12-07 定案：講義編碼開了、但沒有啟用的規則時，自編講義不能建立，這裡提示去「編碼原則」頁建規則（那一頁可以按「用預設樣式建立」）。能開這個開關的人不一定能管理編碼原則，沒有權限的人看到的是「請洽…」那句話')}</p><p>${can(NR_MANAGE) ? go('前往編碼原則') : '請洽有「管理訓練編號規則」權限的人到編碼原則頁設定。'}</p>`}</div>`; };
 VIEWS.mset = () => {
   const d = msDraft();
   const head = `<div class="flex items-center gap-3 min-w-0"><div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 bg-module-primary/15">${ic('file-text', 'w-5 h-5 text-module-primary')}</div>
@@ -2657,7 +2667,7 @@ VIEWS.mset = () => {
   const sec = (title, body) => `<section class="space-y-4"><h2 class="${C.h2}">${title}</h2>${body}</section>`;
   const body = `<form id="mset-form" novalidate class="max-w-3xl space-y-8">
     ${sec('講義編碼', `${msCheck('ms-coding', 'coding', '啟用講義編碼', '啟用後，教材分頁會記錄每份教材的來源、編號和版次。停用時教材分頁和原本一樣，只有檔案清單。')}
-      ${d.coding ? msInput('ms-pattern', 'pattern', '自編講義的編號樣式', 'type="text" maxlength="80" spellcheck="false" autocomplete="off"', `<span class="font-mono">{dept_code}</span> 會換成部門代碼，<span class="font-mono">{seq:03}</span> 會換成三位數的流水號；超過 999 自動變成四位。${msExample()}`, 'w-full sm:max-w-sm font-mono') : ''}`)}
+      ${d.coding ? msRule() : ''}`)}
     ${sec('學員下載', msCheck('ms-dl', 'defaultDl', '新教材預設讓學員下載', '只影響之後新增的教材；已經在課程裡的教材不會被改。每份教材仍然可以在教材分頁個別調整。'))}
     ${sec('教材上傳期限', msInput('ms-days', 'deadlineDays', '開課前幾天要完成教材上傳', 'type="number" min="0" max="365" inputmode="numeric"', '填 0 表示不檢查。超過期限還沒完成時，系統會通知梯次的內部講師和可以編輯這門課的人，期限當天和開班前一天各通知一次。', 'w-24'))}
     ${sec('上架前檢查', `<p class="${C.muted}">勾選的項目沒通過時，課程不能上架。已經上架的課程不受影響。</p>
@@ -2675,11 +2685,9 @@ document.addEventListener('change', e => { const t = e.target, k = (t.dataset ||
   delete MS.err[k]; VIEWS.mset(); document.getElementById(t.id)?.focus({ preventScroll: true }); });
 document.addEventListener('submit', e => { if (e.target.id !== 'mset-form') return; e.preventDefault();
   const d = msDraft(), days = Number(d.deadlineDays); MS.err = {};
-  if (d.coding && !MAT_PAT_OK(d.pattern)) MS.err.pattern = '樣式要包含 {dept_code} 和 {seq}，不能有空白或其他大括號。流水號可以寫成 {seq:03} 指定位數。';
   if (String(d.deadlineDays).trim() === '' || !Number.isInteger(days) || days < 0 || days > 365) MS.err.deadlineDays = '請輸入 0 到 365 的整數';
-  const bad = MS.err.pattern ? 'ms-pattern' : MS.err.deadlineDays ? 'ms-days' : '';
+  const bad = MS.err.deadlineDays ? 'ms-days' : '';
   if (bad) { VIEWS.mset(); document.getElementById(bad)?.focus(); return; }
-  if (!d.coding) d.pattern = MAT_SET.pattern;   // 停用時不改樣式
   Object.assign(MAT_SET, { ...d, deadlineDays: days, chk: { ...d.chk } }); MS.d = null;
   VIEWS.mset(); document.getElementById('mset-save')?.focus({ preventScroll: true }); toast('已儲存教材與講義設定'); });
 window.addEventListener('hashchange', () => { if (parseRoute().name !== 'mset') { MS.d = null; MS.err = {}; } });   // 離開設定頁就丟掉沒儲存的草稿（正式程式由離開提示處理）
@@ -2696,7 +2704,7 @@ const NR_BASE = ['YYYY', 'YY', 'MM', 'ABBR'];
 /* 單據種類與可用積木由各模組宣告，這裡是示意。def＝「用預設樣式建立」會建的樣式 */
 const NR_TARGETS = [
   { k: 'Course', label: '課程', miss: '新建的課程不會有編號。', tokens: NR_BASE, defName: '課程編號', def: [['lit', 'C-'], ['ctr', 4]] },
-  { k: 'Handout', label: '講義', miss: '自編講義要有啟用的規則才能取得編號。', tokens: [...NR_BASE, 'DEPT'], defName: '自編講義編號', def: [['tok', 'DEPT'], ['lit', '-'], ['ctr', 4]] },
+  { k: 'Handout', label: '講義', miss: '講義編碼開啟時，自編講義要有啟用的規則才能建立。', tokens: [...NR_BASE, 'DEPT'], defName: '自編講義編號', def: [['tok', 'DEPT'], ['lit', '-'], ['ctr', 4]] },
   { k: 'Quiz', label: '測驗', miss: '新建的測驗不會有編號。', tokens: [...NR_BASE, 'DEPT'], defName: '測驗編號', def: [['lit', 'Q-'], ['tok', 'DEPT'], ['lit', '-'], ['ctr', 4]] },
 ];
 const NR_RESET = [['never', '不重設'], ['yearly', '每年'], ['monthly', '每月'], ['fiscal_year', '每個會計年度']];
@@ -2784,7 +2792,7 @@ function nrDrawer() {
       ${t.tokens.includes('DEPT') ? `<fieldset class="space-y-1"><legend class="${C.fLabel}">流水號依下列維度分開計數</legend><label class="${C.fCheckLabel}"><input id="nr-scope-DEPT" data-nr-scope="DEPT" type="checkbox" class="${C.fCheck}"${d.scope.includes('DEPT') ? ' checked' : ''}><span class="${C.fCheckText}">部門代碼</span></label>${help('不勾選＝全公司共用一條流水號')}</fieldset>` : ''}
       ${num('nr-start', 'start', '起始號', d.start, 'min="1" step="1"', '每個新的計數（每期、每組）第一次取號時生效；已發號後不可改')}
       ${num('nr-warn', 'warn', '預警門檻（%）', d.warn, 'min="1" max="99" step="1"', '本期流水號用到這個比例時，規則頁與預覽會提示「流水號即將用完」')}
-      <div><label class="${C.fCheckLabel}"><input id="nr-manual" data-nr="manual" type="checkbox" class="${C.fCheck}"${d.manual ? ' checked' : ''}><span class="${C.fCheckText}">允許手動指定編號（仍需該單據的手動指定權限碼，並留稽核）</span></label>${note('編碼-4', '課程：只有公司擁有者與管理者有手動指定的權限，每次手填或改號都留紀錄。講義是否允許手填，等您決定（建議不允許）')}</div></div>`;
+      <div><label class="${C.fCheckLabel}"><input id="nr-manual" data-nr="manual" type="checkbox" class="${C.fCheck}"${d.manual ? ' checked' : ''}><span class="${C.fCheckText}">允許手動指定編號（仍需該單據的手動指定權限碼，並留稽核）</span></label>${note('編碼-4', '課程：只有公司擁有者與管理者有手動指定的權限，每次手填或改號都留紀錄。講義一律不能手填（2026-12-07 已定）；講義的規則勾了這一項也沒有作用')}</div></div>`;
   const conditions = `<div class="space-y-3"><p class="${C.muted}">同一群組內全部成立（且），群組之間任一成立（或）；不設條件＝這類單據全部套用</p>
       <p class="${NR_BOX} text-sm text-foreground">不設條件（這類單據全部套用）</p>
       <p class="text-xs text-muted-foreground">原型沒有做條件編輯器。正式畫面用核心簽核條件的同一個元件，可以依單據的欄位（例如部門、分類）設定哪些單據套用這條規則。</p></div>`;
@@ -2808,7 +2816,7 @@ VIEWS.numrule = () => {
   const head = `<div class="flex items-center gap-3 min-w-0"><div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 bg-module-primary/15">${ic('hash', 'w-5 h-5 text-module-primary')}</div>
     <div class="min-w-0"><div class="flex items-baseline gap-2"><h1 class="smarter-page-title font-bold text-foreground truncate">編碼原則</h1>${note('編碼-1', '原本的「課程編號規則」視窗換成核心的編碼原則面板：規則列表加抽屜（編號樣式、流水號、套用條件、變更歷程）。課程、講義、測驗的編號規則都在這一頁設定，和核心「編碼原則」總頁是同一套。誰看得到：持「管理訓練編號規則」權限的人（公司擁有者、管理者、課程管理者、部門主管）；講師、助教看不到。講義與測驗兩種單據要等之後兩段做完才會出現在這裡')}</div>
     <p class="${C.muted}">設定課程、講義、測驗的編號樣式、流水號與套用條件；範例由伺服器試算。</p></div></div>`;
-  const banner = missing.length ? `<div role="status" class="rounded-lg border border-border bg-warning-light p-3 sm:p-4 space-y-2 text-sm text-warning-on-surface"><p class="font-medium">有單據種類還沒有啟用的編碼規則${note('編碼-2', '提案，等您確認：還沒有規則的單據種類在這裡提示，並可以按一下用預設樣式建立，不用自己排積木。預設樣式：課程 C-{####}、講義 {DEPT}-{####}、測驗 Q-{DEPT}-{####}（測驗加 Q- 是為了不和講義同號；要完全比照講義也可以）。已經有規則、只是停用的單據種類不給這個按鈕，請重新啟用原本的規則，避免同一種單據出現兩條一樣的規則。這一塊是訓練頁自己加在核心面板上方的')}</p>
+  const banner = missing.length ? `<div role="status" class="rounded-lg border border-border bg-warning-light p-3 sm:p-4 space-y-2 text-sm text-warning-on-surface"><p class="font-medium">有單據種類還沒有啟用的編碼規則${note('編碼-2', '2026-12-07 已定：還沒有規則的單據種類在這裡提示，並可以按一下用預設樣式建立，不用自己排積木。預設樣式：課程 C-{####}、講義 {DEPT}-{####}、測驗 Q-{DEPT}-{####}（測驗加 Q- 是為了不和講義同號）。已經有規則、只是停用的單據種類不給這個按鈕，請重新啟用原本的規則，避免同一種單據出現兩條一樣的規則。這一塊是訓練頁自己加在核心面板上方的')}</p>
       <ul class="space-y-2">${missing.map(t => { const off = NR.rules.some(r => r.target === t.k);   // 已有（停用的）規則就不再建第二條，請管理者重新啟用
         return `<li class="flex flex-wrap items-center justify-between gap-2"><span>${t.label}：${off ? '規則已停用。' : ''}${t.miss}</span>${off ? `<span id="nr-off-${t.k}">點下方的規則，勾選「啟用此規則」即可重新啟用。</span>` : `<button type="button" id="nr-quick-${t.k}" data-act="nr-quick" data-k="${t.k}" class="${C.btnRow}">用預設樣式建立（<span class="font-mono">${esc(nrPattern(t.def))}</span>）</button>`}</li>`; }).join('')}</ul></div>` : '';
   const th = h => `<th scope="col" class="px-4 py-2.5 text-start font-medium text-muted-foreground whitespace-nowrap">${h}</th>`;
