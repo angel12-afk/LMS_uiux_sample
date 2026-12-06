@@ -562,6 +562,7 @@ function parseRoute() {
   if (h === '/training/my-learning') return { name: 'my', tab: new URLSearchParams(q || '').get('tab') };
   if (h === '/training/catalogue') return { name: 'cat' };
   if (h === '/training/team') return { name: 'team' };
+  if (h === '/training/settings/course-materials') return { name: 'mset' };   // 設定 › 教材與講義設定
   if (h === '/training/quizzes') return { name: 'bank' };   // 側欄「線上測驗」＝題庫管理
   if (h === '/training/attendance/checkin') { const u = new URLSearchParams(q || ''), c = u.get('course'); if (c && ROWS.some(r => r.id === c)) return { name: 'checkin', id: c, ck: u.get('k') || 'c0', si: Number(u.get('s')) || 0 }; }   // 學員掃碼後的簽到／簽退畫面
   { const t = h.match(/^\/training\/courses\/([^/]+)\/attendance\/(c\d+)$/); if (t && ROWS.some(r => r.id === decodeURIComponent(t[1]))) return { name: 'att', id: decodeURIComponent(t[1]), ck: t[2] }; }   // 梯次點名名冊（正式路由是 /training/cohorts/[id]/attendance）
@@ -570,19 +571,20 @@ function parseRoute() {
   if (w && ROWS.some(r => r.id === decodeURIComponent(w[1]))) return { name: 'ws', id: decodeURIComponent(w[1]), tab: new URLSearchParams(q || '').get('tab') };
   return { name: 'list' };
 }
-const inScope = p => p === '/training' || p === R_LIST || p === R_NEW || /^\/training\/(my-learning|catalogue|team|quizzes|attendance\/checkin)(\?.*)?$/.test(p) || /^\/training\/courses\/[^/?]+(\/builder|\/exam\/[^/?]+|\/attendance\/[^/?]+)?(\?.*)?$/.test(p);
+const inScope = p => p === '/training' || p === R_LIST || p === R_NEW || /^\/training\/(my-learning|catalogue|team|quizzes|attendance\/checkin|settings\/course-materials)(\?.*)?$/.test(p) || /^\/training\/courses\/[^/?]+(\/builder|\/exam\/[^/?]+|\/attendance\/[^/?]+)?(\?.*)?$/.test(p);
 function go(p) {
   if (!inScope(p)) { toast(`「${p}」不在本原型範圍；可互動的是我的學習、課程目錄、課程工作台、團隊學習、建立課程、課程工作區、內容編輯器。`); return; }
   if (location.hash.slice(1) === p) route(); else location.hash = p;
 }
 /* 側欄作用中項目＝最長 href 前綴（active-matcher.ts）：/new → 建立課程，其餘 → 課程管理 */
-const activeLeaf = () => ({ my: '/training/my-learning', cat: '/training/catalogue', team: '/training/team', bank: '/training/quizzes', checkin: '/training/my-learning' })[CUR.name === 'ws' || CUR.name === 'take' || CUR.name === 'att' ? WS_FROM : CUR.name] || R_LIST;   // 優化：側欄只剩「課程工作台」一項，課程相關頁都歸它
+const activeLeaf = () => ({ my: '/training/my-learning', cat: '/training/catalogue', team: '/training/team', bank: '/training/quizzes', checkin: '/training/my-learning', mset: '/training/settings/course-materials' })[CUR.name === 'ws' || CUR.name === 'take' || CUR.name === 'att' ? WS_FROM : CUR.name] || R_LIST;   // 優化：側欄只剩「課程工作台」一項，課程相關頁都歸它
 function crumbs() {
   const base = [['教育訓練', '/training']], name = CUR.id ? (ROWS.find(r => r.id === CUR.id) || {}).courseName : '';
   if (CUR.name === 'my') return [...base, ['我的學習']];
   if (CUR.name === 'cat') return [...base, ['課程目錄']];
   if (CUR.name === 'team') return [...base, ['團隊學習']];
   if (CUR.name === 'bank') return [...base, ['線上測驗']];
+  if (CUR.name === 'mset') return [...base, ['教材與講義設定']];
   if (CUR.name === 'att') return [...base, ['課程工作台', R_LIST], [name, `${R_LIST}/${encodeURIComponent(CUR.id)}`], ['點名']];
   if (CUR.name === 'checkin') return [...base, [name, `${R_LIST}/${encodeURIComponent(CUR.id)}`], ['簽到／簽退']];
   if (CUR.name === 'take') return [...base, [name, `${R_LIST}/${encodeURIComponent(CUR.id)}`], ['線上測驗']];
@@ -620,9 +622,10 @@ function route() {
   if (EXD.kind) { EXD.kind = null; exDlg(); }
   if (CUR.name === 'att' && !can(ATT_VIEW)) { toast('沒有點名的檢視權限（' + ATT_VIEW + '）：正式系統由 PermissionPage 擋下'); return go('/training/my-learning'); }
   if (CUR.name === 'bank' && !can(BANK_CODE)) { toast('沒有線上測驗的管理權限（' + BANK_CODE + '）：正式系統由 PermissionPage 擋下'); return go('/training/my-learning'); }
+  if (CUR.name === 'mset' && !can(MSET_CODE)) { toast('沒有學習設定的管理權限（' + MSET_CODE + '）：正式系統由 PermissionPage 擋下'); return go('/training/my-learning'); }
   if (CUR.name === 'team' && !can(TEAM_CODE)) { toast('沒有團隊學習的檢視權限（' + TEAM_CODE + '）：正式系統由 PermissionPage 擋下'); return go('/training/my-learning'); }
   KEEP_SCROLL = false; VIEWS[CUR.name](CUR); KEEP_SCROLL = true;
-  document.title = { my: '我的學習', cat: '課程目錄', list: '課程工作台', new: '建立課程', ws: '課程頁', builder: '內容編輯器', team: '團隊學習', bank: '線上測驗', take: '線上測驗作答', att: '點名', checkin: '簽到／簽退' }[CUR.name] + '｜教育訓練（優化 prototype）';
+  document.title = { my: '我的學習', cat: '課程目錄', list: '課程工作台', new: '建立課程', ws: '課程頁', builder: '內容編輯器', team: '團隊學習', bank: '線上測驗', take: '線上測驗作答', att: '點名', checkin: '簽到／簽退', mset: '教材與講義設定' }[CUR.name] + '｜教育訓練（優化 prototype）';
 }
 window.addEventListener('hashchange', route);
 
@@ -2399,10 +2402,16 @@ const MAT_MY_DEPT = '製造部';   // 示意：登入者所屬的部門
 const MAT_DOCS = [['QP-07-03', '堆高機作業管理程序', 'C'], ['WI-MF-012', '堆高機每日點檢作業標準', 'B'], ['QP-06-01', '教育訓練管理程序', 'D']];   // 文件管理裡已核准的文件：編號、名稱、版次
 const MAT_EXT = ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'xls', 'xlsx', 'mp4'];
 /* 第 1 包（教材上架流程，2026-12-06）：示意公司的學習設定。正式程式放在學習設定頁；標準版的預設是 0、開啟、關閉（等於現在的行為），這裡前兩項先用這家企業的值 */
-const MAT_SET = { deadlineDays: 7, defaultDl: false, checks: false };
+/* 公司層設定（正式程式存在學習設定）。MAT_DEF＝系統預設，等於現在的行為；MAT_SET＝這家公司目前的值（示意：已開啟講義編碼、期限 7 天、預設不開放下載） */
+const MAT_DEF = { coding: false, pattern: '{dept_code}-{seq:03}', deadlineDays: 0, defaultDl: true, chk: { noFile: false, noGoal: false, noAssess: false, format: false } };
+const MAT_SET = { coding: true, pattern: '{dept_code}-{seq:03}', deadlineDays: 7, defaultDl: false, chk: { noFile: false, noGoal: false, noAssess: false, format: false } };
+const MAT_PAT_OK = p => { const rest = p.replace(/\{dept_code\}/g, '').replace(/\{seq(:0[1-9])?\}/g, ''); return p.length <= 80 && p.includes('{dept_code}') && /\{seq(:0[1-9])?\}/.test(p) && !/[{}\s]/.test(rest); };   // 兩個佔位符都要有；流水號可寫 {seq:03} 指定位數；不能有別的大括號或空白
+const matFmt = (code, n, p = MAT_SET.pattern) => p.replace(/\{dept_code\}/g, code).replace(/\{seq(?::0([1-9]))?\}/g, (_, w) => String(n).padStart(Number(w) || 0, '0'));
+const matVideo = f => /\.(mp4|m4v|webm|ogv|ogg|mov|avi|wmv|mkv)$/i.test(f);
+const matBadFmt = f => /\.pptx?$/i.test(f) || (matVideo(f) && !/\.mp4$/i.test(f));   // 簡報檔，或 MP4 以外的影片
 const matViewable = f => ['pdf', 'mp4'].includes((f.split('.').pop() || '').toLowerCase());   // 只有 PDF 和影片能在頁面上看
 const matRev = i => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return 'REV ' + s; };   // 0→A、25→Z、26→AA（同核心的版次格式）
-const matNo = d => `${d[1]}-${String(d[2] + 1).padStart(3, '0')}`;   // 部門代碼-三位流水號；超過 999 變四位
+const matNo = d => matFmt(d[1], d[2] + 1);   // 部門代碼-三位流水號；超過 999 變四位
 const matsOf = st => st.mats || (st.mats = st.units.length ? [
   { src: 'self', name: '堆高機安全操作講義', no: 'MF-011', dept: '製造部', vers: [{ f: '堆高機安全操作講義_A.pdf', size: 2411724, at: '2026-10-02', by: '陳志明' }, { f: '堆高機安全操作講義_B.pdf', size: 2621440, at: '2026-11-18', by: '陳志明' }] },
   { src: 'self', name: '每日點檢表填寫說明', no: 'MF-012', dept: '製造部', vers: [] },   // 已取號，檔案還沒上傳
@@ -2412,21 +2421,17 @@ const matsOf = st => st.mats || (st.mats = st.units.length ? [
 ].map((m, i) => ({ dl: i === 3, ...m })) : []);   // 示意：只有外聘講師講義開放下載；舊簡報不開放又不能線上看，學員看不到
 const matSeen = m => m.vers.length && (m.dl || matViewable(m.vers[m.vers.length - 1].f));   // 學員看不看得到
 /* 上架前檢查補的三項（公司設定開啟時才檢查） */
-const matChecks = r => { if (!MAT_SET.checks) return []; const st = wsx(r.id), noFile = matsOf(st).filter(m => m.src === 'self' && !m.vers.length).length, noGoal = st.units.filter(u => u.saved && !(u.goal || '').trim()).length;
-  return [noFile && `${noFile} 份自編講義已取號，還沒上傳檔案`, noGoal && `${noGoal} 個單元沒有寫學習目標`, !st.exams.length && '還沒有設定任何考核'].filter(Boolean); };
-/* 開課前要完成上傳：期限＝開班日往前 N 天；有已取號但沒檔案的講義，或完全沒有教材，就算未完成 */
-const matDue = st => { if (!MAT_SET.deadlineDays) return ''; const all = matsOf(st), noFile = all.filter(m => m.src === 'self' && !m.vers.length).length; if (all.length && !noFile) return '';
+const matChecks = r => { const k = MAT_SET.chk, st = wsx(r.id), all = matsOf(st), noFile = all.filter(m => m.src === 'self' && !m.vers.length).length, noGoal = st.units.filter(u => u.saved && !(u.goal || '').trim()).length, fmt = all.filter(m => m.vers.length && matBadFmt(m.vers[m.vers.length - 1].f)).length;
+  return [k.noFile && noFile && `${noFile} 份自編講義已取號，還沒上傳檔案`, k.noGoal && noGoal && `${noGoal} 個單元沒有寫學習目標`, k.noAssess && !st.exams.length && '還沒有設定任何考核', k.format && fmt && `${fmt} 份教材的格式不建議使用（簡報檔，或 MP4 以外的影片）`].filter(Boolean); };
+/* 開課前要完成上傳：期限＝開班日往前 N 天；有已取號但沒檔案的講義，或沒有教材也沒有已存檔的單元，就算未完成 */
+const matDue = st => { if (!MAT_SET.deadlineDays) return ''; const all = matsOf(st), noFile = all.filter(m => m.src === 'self' && !m.vers.length).length; if (!noFile && (all.length || st.units.some(u => u.saved))) return '';
   return st.cohorts.filter(c => c[4] && c[4].from).map(c => { const due = new Date(new Date(c[4].from + 'T00:00:00Z') - MAT_SET.deadlineDays * 864e5).toISOString().slice(0, 10), late = PROTO_NOW.slice(0, 10) > due;
     return `<div role="status" class="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-sm text-foreground">${ic('alert-triangle', 'h-4 w-4 shrink-0 text-warning')}<span>「${esc(c[0])}」${ntDate(c[4].from)} 開班，教材要在 ${ntDate(due)} 前完成上傳。${noFile ? `還有 ${noFile} 份講義沒有上傳檔案。` : '這門課還沒有任何教材。'}${late ? '已經超過期限，系統已通知講師與可以管理課程的人。' : ''}</span></div>`; }).join(''); };
 const matRevOf = m => m.src === 'self' ? matRev(Math.max(0, m.vers.length - 1)) : m.src === 'doc' ? esc(m.rev) : '<span class="text-muted-foreground">—</span>';
 const matDash = '<span class="text-muted-foreground">—</span>';
 function materialPanel(r, st) {
   const mgr = canEdit(), rows = matsOf(st).map((m, i) => ({ m, i })).filter(x => mgr || matSeen(x.m));
-  const setBox = mgr ? `<div class="rounded-lg border border-dashed border-border p-3 space-y-2"><div class="flex flex-wrap items-center gap-2"><p class="text-sm font-medium text-foreground">示意：公司的學習設定</p>${note('教材-5', '這三個設定正式程式放在學習設定頁，不在課程頁；放在這裡只是方便切換看效果。標準版的預設是：不檢查期限、新教材開放下載、不做這三項上架前檢查，等於現在的行為')}</div>
-    <div class="flex flex-wrap items-center gap-x-6 gap-y-2"><div class="flex items-center gap-2"><label for="ms-days" class="${C.fCheckText}">開課前幾天要完成教材上傳</label><input id="ms-days" type="number" min="0" inputmode="numeric" data-ms="deadlineDays" value="${MAT_SET.deadlineDays}" class="${C.fInput.replace('w-full', 'w-24')}"></div>
-      <label class="${C.fCheckLabel}"><input type="checkbox" id="ms-dl" data-ms="defaultDl"${MAT_SET.defaultDl ? ' checked' : ''} class="${C.fCheck}"><span class="${C.fCheckText}">新教材預設讓學員下載</span></label>
-      <label class="${C.fCheckLabel}"><input type="checkbox" id="ms-checks" data-ms="checks"${MAT_SET.checks ? ' checked' : ''} class="${C.fCheck}"><span class="${C.fCheckText}">上架前檢查：講義都有檔案、單元都有學習目標、至少一種考核</span></label></div>
-    <p class="${C.fHelp}">天數填 0 表示不檢查期限。</p></div>` : '';
+  const setBox = mgr && can(MSET_CODE) ? `<p class="text-xs text-muted-foreground">下載預設、上傳期限與上架前檢查由公司統一設定：<a href="#" data-go="${MSET_ROUTE}" class="text-primary hover:underline">教材與講義設定</a>${note('教材-5', '原本畫在這裡的示意設定區，改成獨立的設定頁（設定 › 教材與講義設定），比照現有的「課程可見對象設定」頁')}</p>` : '';
   const dlCell = (m, i) => { const cur = m.vers[m.vers.length - 1]; return !cur ? matDash : `<label class="${C.fCheckLabel}"><input type="checkbox" id="mt-dlc-${i}" data-mt-dl="${i}"${m.dl ? ' checked' : ''} class="${C.fCheck}"><span class="sr-only">學員可以下載「${esc(m.name)}」</span></label>${m.dl ? '' : matViewable(cur.f) ? '<span class="block text-xs text-muted-foreground">只能線上看</span>' : `<span class="${C.badgeWarn}">學員看不到</span>`}`; };
   const head = `<div class="flex flex-wrap items-center gap-2"><h2 class="${C.h2}">教材</h2>${note('教材-1', '每份教材多三項資料：來源、編號、版次。來源有三種：自編講義（系統取號）、程序文件（沿用文件自己的編號）、外聘講師講義（不編號）。現行程式的教材只有檔案，這三項都要加後端')}${note('教材-2', '編號的格式用學習設定裡的「講義編碼樣板」，預設是「部門代碼-三位流水號」。每個部門各自從 001 往下編；移除講義不回收號碼；超過 999 變四位。部門代碼用部門資料裡由人事同步進來的代碼')}${note('教材-3', '自編講義上傳新版，版次自動往下一個字母（A…Z、AA）。舊版留著，只有可以編輯這門課的人查得到；學員只看得到最新版')}${note('教材-6', '每份教材可以設定學員能不能下載。不能下載的教材，學員只能在頁面上看；只有 PDF 和影片能在頁面上看，Word、PowerPoint、Excel 不開放下載時學員看不到。可以編輯這門課的人永遠可以下載。擋的是下載按鈕，擋不住截圖')}${note('教材-7', '開課前要完成上傳：每天檢查一次，未完成時通知梯次的內部講師與可以管理課程的人，到期限當天與開班前一天各一次')}${note('教材-4', '講義編碼是公司層的開關。關閉時這一頁只有檔案與上傳，和現在一樣。啟用前上傳的教材標示「未編碼」，可以補上來源')}</div>`;
   if (!rows.length) return `<section class="${C.card} p-4 sm:p-6 space-y-4">${head}${mgr ? matDue(st) : ''}<div class="${C.empty}"><div class="${C.emptyIcon}">${ic('file-text')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">目前沒有教材</p><p class="${C.muted}">${mgr ? '按上方工具列的「新增講義」。' : '講師上傳教材後會顯示在這裡。'}</p></div></div>${setBox}</section>`;
@@ -2449,7 +2454,7 @@ function materialPanel(r, st) {
 }
 /* 檔案格式只提示、不擋：簡報建議轉 PDF；不開放下載又不能線上看的檔案，學員看不到 */
 const matHint = () => { const f = EXD.m.file, dl = EXD.m.dl ?? EXD.m.keepDl ?? true; if (!f) return ''; const ppt = /\.pptx?$/i.test(f.name);
-  return !dl && !matViewable(f.name) ? `<p role="alert" class="${C.fErr}">這種檔案沒辦法在頁面上看。不開放下載的話，學員看不到這份教材。請轉成 PDF 再上傳，或勾選「學員可以下載」。</p>` : ppt ? `<p class="${C.fHelp}">建議把簡報轉成 PDF 再上傳，學員不用下載就能看。</p>` : ''; };
+  return !dl && !matViewable(f.name) ? `<p role="alert" class="${C.fErr}">這種檔案沒辦法在頁面上看。不開放下載的話，學員看不到這份教材。請轉成 PDF 再上傳，或勾選「學員可以下載」。</p>` : ppt ? `<p class="${C.fHelp}">建議把簡報轉成 PDF 再上傳，學員不用下載就能看。</p>` : matVideo(f.name) && !/\.mp4$/i.test(f.name) ? `<p class="${C.fHelp}">這種影片格式不一定每台裝置都能播。建議轉成 MP4 再上傳，或改用雲端影片連結。</p>` : ''; };
 const matFile = () => (EXD.m.file ? `<ul class="mt-2 flex flex-wrap gap-2" aria-label="已選的檔案">${ntChip(EXD.m.file)}</ul>` : '') + matHint();
 const matFileField = (req, help) => `<div><p class="${C.fLabel}" id="mt-file-l">檔案${req ? `<span class="${C.fReq}">*</span>` : ''}</p><label for="mt-file" class="inline-flex cursor-pointer items-center gap-2 rounded-lg border-2 border-dashed border-input px-3 py-2 text-sm text-muted-foreground [@media(pointer:coarse)]:min-h-[var(--touch-target-min,44px)]">${ic('paperclip', C.i4)}選擇檔案<input id="mt-file" type="file" accept="${MAT_EXT.map(x => '.' + x).join(',')}" aria-labelledby="mt-file-l" class="sr-only"></label><div id="mt-file-name">${matFile()}</div><p class="${C.fHelp}">${help}</p>
   ${EXD.m.dl === undefined ? '' : `<label class="${C.fCheckLabel} mt-2"><input type="checkbox" id="mt-dl"${EXD.m.dl ? ' checked' : ''} class="${C.fCheck}"><span class="${C.fCheckText}">學員可以下載</span></label><p class="${C.fHelp}">不勾：學員只能在頁面上看（PDF 與影片）。可以編輯這門課的人永遠可以下載。</p>`}</div>`;
@@ -2522,8 +2527,7 @@ document.addEventListener('change', e => { const t = e.target, m = EXD.m; if ((E
 
 /* 清單上直接切換「學員可以下載」；示意的公司設定；上架前檢查 */
 document.addEventListener('change', e => { const t = e.target, d = t.dataset || {}; if (EXD.kind || CUR.name !== 'ws') return;
-  if (d.mtDl !== undefined) { const m = matsOf(ws(CUR.id))[Number(d.mtDl)]; m.dl = t.checked; VIEWS.ws(CUR); document.getElementById(t.id)?.focus({ preventScroll: true }); toast(m.dl ? `學員可以下載「${m.name}」` : matSeen(m) ? `「${m.name}」學員只能在頁面上看` : `「${m.name}」不能在頁面上看，學員看不到`); }
-  else if (d.ms) { MAT_SET[d.ms] = t.type === 'checkbox' ? t.checked : Math.max(0, Number(t.value) || 0); VIEWS.ws(CUR); document.getElementById(t.id)?.focus({ preventScroll: true }); } });
+  if (d.mtDl !== undefined) { const m = matsOf(ws(CUR.id))[Number(d.mtDl)]; m.dl = t.checked; VIEWS.ws(CUR); document.getElementById(t.id)?.focus({ preventScroll: true }); toast(m.dl ? `學員可以下載「${m.name}」` : matSeen(m) ? `「${m.name}」學員只能在頁面上看` : `「${m.name}」不能在頁面上看，學員看不到`); } });
 { const f = ACT.publish; ACT.publish = el => { const r = course(el.dataset.id), bad = r.isPublished ? [] : matChecks(r);
   if (bad.length) return exConfirm({ title: '還不能上架', desc: bad.map(x => '・' + esc(x)).join('<br>'), ok: '知道了', cancel: '關閉', opener: el.id, fn: () => {} });
   f(el); }; }
@@ -2602,6 +2606,54 @@ document.addEventListener('change', e => { const k = e.target.dataset && e.targe
 window.addEventListener('beforeunload', e => { if (bdDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
 /* 檢視身分切換（原型專用）：正式系統由權限碼決定，同一人可同時是講師與學員 */
+/* ── 設定 › 教材與講義設定（公司層；比照現有的「課程可見對象設定」頁：SettingsFormPage 外殼＋每欄的說明與生效來源）── */
+const MSET_ROUTE = '/training/settings/course-materials', MSET_CODE = 'training.category.manage';
+NAV.settings.splice(NAV.settings.findIndex(n => n.route === '/training/settings/course-code') + 1, 0, { icon: 'file-text', label: '教材與講義設定', route: MSET_ROUTE });
+NAV_PERM_BY_ROUTE[MSET_ROUTE] = MSET_CODE;
+const MS = { d: null, err: {} };   // d＝還沒儲存的草稿
+const msDraft = () => MS.d || (MS.d = JSON.parse(JSON.stringify(MAT_SET)));
+const msGet = (o, k) => k.startsWith('chk.') ? o.chk[k.slice(4)] : o[k];
+const msSrc = k => `生效來源：${msGet(MAT_SET, k) === msGet(MAT_DEF, k) ? '系統預設' : '公司'}`;
+const msDirty = () => JSON.stringify(msDraft()) !== JSON.stringify(MAT_SET);
+const msTail = (id, hint, k) => `${MS.err[k] ? `<p id="${id}-err" role="alert" class="${C.fErr}">${esc(MS.err[k])}</p>` : ''}<p id="${id}-hint" class="text-xs text-muted-foreground">${hint}</p><p id="${id}-src" class="text-xs text-muted-foreground">${msSrc(k)}</p>`;
+const msDesc = (id, k) => `aria-describedby="${MS.err[k] ? id + '-err ' : ''}${id}-hint ${id}-src"${MS.err[k] ? ' aria-invalid="true"' : ''}`;
+const msCheck = (id, k, label, hint) => `<div class="space-y-1"><label class="${C.fCheckLabel}"><input type="checkbox" id="${id}" data-mset="${k}"${msGet(msDraft(), k) ? ' checked' : ''} ${msDesc(id, k)} class="${C.fCheck}"><span class="${C.fCheckText}">${label}</span></label>${msTail(id, hint, k)}</div>`;
+const msInput = (id, k, label, attrs, hint, w) => `<div class="space-y-1.5"><label for="${id}" class="block text-sm font-medium text-foreground">${label}</label><input id="${id}" data-mset="${k}" value="${esc(String(msGet(msDraft(), k)))}" ${attrs} ${msDesc(id, k)} class="${C.fInput.replace('w-full', w)}">${msTail(id, hint, k)}</div>`;
+const msExample = () => { const d = msDraft(), mf = MAT_DEPTS.find(x => x[0] === '製造部'); return MAT_PAT_OK(d.pattern) ? `例：製造部（代碼 ${mf[1]}）的下一份講義會是 <strong class="font-medium text-foreground">${esc(matFmt(mf[1], mf[2] + 1, d.pattern))}</strong>。` : ''; };
+VIEWS.mset = () => {
+  const d = msDraft();
+  const head = `<div class="flex items-center gap-3 min-w-0"><div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 bg-module-primary/15">${ic('file-text', 'w-5 h-5 text-module-primary')}</div>
+    <div class="min-w-0"><div class="flex items-baseline gap-2"><h1 class="smarter-page-title font-bold text-foreground truncate">教材與講義設定</h1>${note('設定-1', '新的設定頁：講義編碼、學員下載、上傳期限、上架前檢查都是公司層的開關。系統預設全部關閉，等於現在的行為；這裡示意的是已經開啟部分功能的公司')}</div>
+    <p class="${C.muted}">這些設定套用到公司的所有課程。</p></div></div>`;
+  const sec = (title, body) => `<section class="space-y-4"><h2 class="${C.h2}">${title}</h2>${body}</section>`;
+  const body = `<form id="mset-form" novalidate class="max-w-3xl space-y-8">
+    ${sec('講義編碼', `${msCheck('ms-coding', 'coding', '啟用講義編碼', '啟用後，教材分頁會記錄每份教材的來源、編號和版次。停用時教材分頁和原本一樣，只有檔案清單。')}
+      ${d.coding ? msInput('ms-pattern', 'pattern', '自編講義的編號樣式', 'type="text" maxlength="80" spellcheck="false" autocomplete="off"', `<span class="font-mono">{dept_code}</span> 會換成部門代碼，<span class="font-mono">{seq:03}</span> 會換成三位數的流水號；超過 999 自動變成四位。${msExample()}`, 'w-full sm:max-w-sm font-mono') : ''}`)}
+    ${sec('學員下載', msCheck('ms-dl', 'defaultDl', '新教材預設讓學員下載', '只影響之後新增的教材；已經在課程裡的教材不會被改。每份教材仍然可以在教材分頁個別調整。'))}
+    ${sec('教材上傳期限', msInput('ms-days', 'deadlineDays', '開課前幾天要完成教材上傳', 'type="number" min="0" max="365" inputmode="numeric"', '填 0 表示不檢查。超過期限還沒完成時，系統會通知梯次的內部講師和可以編輯這門課的人，期限當天和開班前一天各通知一次。', 'w-24'))}
+    ${sec('上架前檢查', `<p class="${C.muted}">勾選的項目沒通過時，課程不能上架。已經上架的課程不受影響。</p>
+      ${msCheck('ms-c-file', 'chk.noFile', '自編講義都要有檔案', '已經取得編號、還沒上傳檔案的講義會被列出來。')}
+      ${msCheck('ms-c-goal', 'chk.noGoal', '每個單元都要寫學習目標', '沒有寫學習目標的單元會被列出來。')}
+      ${msCheck('ms-c-assess', 'chk.noAssess', '至少設定一種考核', '課程沒有任何測驗或考核時不能上架。')}
+      ${msCheck('ms-c-format', 'chk.format', '教材不能使用不建議的格式', '簡報檔（PPT、PPTX）和 MP4 以外的影片會被列出來。不勾選時，上傳這些格式只會看到提示，不會被擋。')}`)}
+    <div class="flex flex-wrap items-center justify-end gap-3">${msDirty() ? `<span role="status" class="${C.muted}">有未儲存的變更</span>` : ''}<button type="submit" id="mset-save" class="${C.btnP}">儲存</button></div>
+  </form>`;
+  $('#view').innerHTML = `<div class="h-full overflow-y-auto bg-background"><div class="px-3 py-4 sm:p-6 pb-16 space-y-4 sm:space-y-6">${head}${body}</div></div>`;
+};
+document.addEventListener('change', e => { const t = e.target, k = (t.dataset || {}).mset; if (!k || CUR.name !== 'mset') return;
+  const d = msDraft(), v = t.type === 'checkbox' ? t.checked : t.type === 'number' ? t.value : t.value.trim();
+  if (k.startsWith('chk.')) d.chk[k.slice(4)] = v; else d[k] = v;
+  delete MS.err[k]; VIEWS.mset(); document.getElementById(t.id)?.focus({ preventScroll: true }); });
+document.addEventListener('submit', e => { if (e.target.id !== 'mset-form') return; e.preventDefault();
+  const d = msDraft(), days = Number(d.deadlineDays); MS.err = {};
+  if (d.coding && !MAT_PAT_OK(d.pattern)) MS.err.pattern = '樣式要包含 {dept_code} 和 {seq}，不能有空白或其他大括號。流水號可以寫成 {seq:03} 指定位數。';
+  if (String(d.deadlineDays).trim() === '' || !Number.isInteger(days) || days < 0 || days > 365) MS.err.deadlineDays = '請輸入 0 到 365 的整數';
+  const bad = MS.err.pattern ? 'ms-pattern' : MS.err.deadlineDays ? 'ms-days' : '';
+  if (bad) { VIEWS.mset(); document.getElementById(bad)?.focus(); return; }
+  if (!d.coding) d.pattern = MAT_SET.pattern;   // 停用時不改樣式
+  Object.assign(MAT_SET, { ...d, deadlineDays: days, chk: { ...d.chk } }); MS.d = null;
+  VIEWS.mset(); document.getElementById('mset-save')?.focus({ preventScroll: true }); toast('已儲存教材與講義設定'); });
+window.addEventListener('hashchange', () => { if (parseRoute().name !== 'mset') { MS.d = null; MS.err = {}; } });   // 離開設定頁就丟掉沒儲存的草稿（正式程式由離開提示處理）
 const NAV_ALL = NAV.groups.slice(), SET_ALL = NAV.settings.slice(), APPS_ALL = NAV.apps.slice();
 document.body.insertAdjacentHTML('beforeend', `<label class="proto-notes-btn" style="left:9.5rem;background:#0f766e">檢視身分：<select id="proto-role" aria-label="檢視身分" style="background:transparent;color:inherit;border:0;font:inherit">${PERSONAS.map(p => `<option style="color:#000;background:#fff"${p.name === PROTO_ROLE ? ' selected' : ''}>${p.name}</option>`).join('')}</select></label>`);
 /* 找不到碼＝不顯示（deny-by-default，同 module_menu.py:405） */
