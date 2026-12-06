@@ -563,6 +563,7 @@ function parseRoute() {
   if (h === '/training/catalogue') return { name: 'cat' };
   if (h === '/training/team') return { name: 'team' };
   if (h === '/training/settings/course-materials') return { name: 'mset' };   // 設定 › 教材與講義設定
+  if (h === '/training/settings/course-code') return { name: 'numrule' };   // 設定 › 編碼原則（核心 NumberingRulesPanel）
   if (h === '/training/quizzes') return { name: 'bank' };   // 側欄「線上測驗」＝題庫管理
   if (h === '/training/attendance/checkin') { const u = new URLSearchParams(q || ''), c = u.get('course'); if (c && ROWS.some(r => r.id === c)) return { name: 'checkin', id: c, ck: u.get('k') || 'c0', si: Number(u.get('s')) || 0 }; }   // 學員掃碼後的簽到／簽退畫面
   { const t = h.match(/^\/training\/courses\/([^/]+)\/attendance\/(c\d+)$/); if (t && ROWS.some(r => r.id === decodeURIComponent(t[1]))) return { name: 'att', id: decodeURIComponent(t[1]), ck: t[2] }; }   // 梯次點名名冊（正式路由是 /training/cohorts/[id]/attendance）
@@ -571,13 +572,13 @@ function parseRoute() {
   if (w && ROWS.some(r => r.id === decodeURIComponent(w[1]))) return { name: 'ws', id: decodeURIComponent(w[1]), tab: new URLSearchParams(q || '').get('tab') };
   return { name: 'list' };
 }
-const inScope = p => p === '/training' || p === R_LIST || p === R_NEW || /^\/training\/(my-learning|catalogue|team|quizzes|attendance\/checkin|settings\/course-materials)(\?.*)?$/.test(p) || /^\/training\/courses\/[^/?]+(\/builder|\/exam\/[^/?]+|\/attendance\/[^/?]+)?(\?.*)?$/.test(p);
+const inScope = p => p === '/training' || p === R_LIST || p === R_NEW || /^\/training\/(my-learning|catalogue|team|quizzes|attendance\/checkin|settings\/course-materials|settings\/course-code)(\?.*)?$/.test(p) || /^\/training\/courses\/[^/?]+(\/builder|\/exam\/[^/?]+|\/attendance\/[^/?]+)?(\?.*)?$/.test(p);
 function go(p) {
   if (!inScope(p)) { toast(`「${p}」不在本原型範圍；可互動的是我的學習、課程目錄、課程工作台、團隊學習、建立課程、課程工作區、內容編輯器。`); return; }
   if (location.hash.slice(1) === p) route(); else location.hash = p;
 }
 /* 側欄作用中項目＝最長 href 前綴（active-matcher.ts）：/new → 建立課程，其餘 → 課程管理 */
-const activeLeaf = () => ({ my: '/training/my-learning', cat: '/training/catalogue', team: '/training/team', bank: '/training/quizzes', checkin: '/training/my-learning', mset: '/training/settings/course-materials' })[CUR.name === 'ws' || CUR.name === 'take' || CUR.name === 'att' ? WS_FROM : CUR.name] || R_LIST;   // 優化：側欄只剩「課程工作台」一項，課程相關頁都歸它
+const activeLeaf = () => ({ my: '/training/my-learning', cat: '/training/catalogue', team: '/training/team', bank: '/training/quizzes', checkin: '/training/my-learning', mset: '/training/settings/course-materials', numrule: '/training/settings/course-code' })[CUR.name === 'ws' || CUR.name === 'take' || CUR.name === 'att' ? WS_FROM : CUR.name] || R_LIST;   // 優化：側欄只剩「課程工作台」一項，課程相關頁都歸它
 function crumbs() {
   const base = [['教育訓練', '/training']], name = CUR.id ? (ROWS.find(r => r.id === CUR.id) || {}).courseName : '';
   if (CUR.name === 'my') return [...base, ['我的學習']];
@@ -585,6 +586,7 @@ function crumbs() {
   if (CUR.name === 'team') return [...base, ['團隊學習']];
   if (CUR.name === 'bank') return [...base, ['線上測驗']];
   if (CUR.name === 'mset') return [...base, ['教材與講義設定']];
+  if (CUR.name === 'numrule') return [...base, ['編碼原則']];
   if (CUR.name === 'att') return [...base, ['課程工作台', R_LIST], [name, `${R_LIST}/${encodeURIComponent(CUR.id)}`], ['點名']];
   if (CUR.name === 'checkin') return [...base, [name, `${R_LIST}/${encodeURIComponent(CUR.id)}`], ['簽到／簽退']];
   if (CUR.name === 'take') return [...base, [name, `${R_LIST}/${encodeURIComponent(CUR.id)}`], ['線上測驗']];
@@ -613,6 +615,7 @@ function route() {
   if (CUR.name !== 'my' && CUR.name !== 'cat') { LC.drawer = null; document.getElementById('lc-drawer')?.remove(); }
   LC.pop = null;
   if (CUR.name !== 'team') { TM.drawer = null; document.getElementById('tm-drawer')?.remove(); }
+  if (CUR.name !== 'numrule') { NR.d = null; document.getElementById('nr-drawer')?.remove(); }
   TM.pop = null;
   if (CUR.name === 'list' || CUR.name === 'my' || CUR.name === 'cat') WS_FROM = CUR.name;   // 最後一個列表頁＝進課程頁的入口
   setMainMode(false);
@@ -623,9 +626,10 @@ function route() {
   if (CUR.name === 'att' && !can(ATT_VIEW)) { toast('沒有點名的檢視權限（' + ATT_VIEW + '）：正式系統由 PermissionPage 擋下'); return go('/training/my-learning'); }
   if (CUR.name === 'bank' && !can(BANK_CODE)) { toast('沒有線上測驗的管理權限（' + BANK_CODE + '）：正式系統由 PermissionPage 擋下'); return go('/training/my-learning'); }
   if (CUR.name === 'mset' && !can(MSET_CODE)) { toast('沒有學習設定的管理權限（' + MSET_CODE + '）：正式系統由 PermissionPage 擋下'); return go('/training/my-learning'); }
+  if (CUR.name === 'numrule' && !can(NR_MANAGE)) { toast('沒有管理訓練編號規則的權限（' + NR_MANAGE + '）：正式系統由 PermissionPage 擋下'); return go('/training/my-learning'); }
   if (CUR.name === 'team' && !can(TEAM_CODE)) { toast('沒有團隊學習的檢視權限（' + TEAM_CODE + '）：正式系統由 PermissionPage 擋下'); return go('/training/my-learning'); }
   KEEP_SCROLL = false; VIEWS[CUR.name](CUR); KEEP_SCROLL = true;
-  document.title = { my: '我的學習', cat: '課程目錄', list: '課程工作台', new: '建立課程', ws: '課程頁', builder: '內容編輯器', team: '團隊學習', bank: '線上測驗', take: '線上測驗作答', att: '點名', checkin: '簽到／簽退', mset: '教材與講義設定' }[CUR.name] + '｜教育訓練（優化 prototype）';
+  document.title = { my: '我的學習', cat: '課程目錄', list: '課程工作台', new: '建立課程', ws: '課程頁', builder: '內容編輯器', team: '團隊學習', bank: '線上測驗', take: '線上測驗作答', att: '點名', checkin: '簽到／簽退', mset: '教材與講義設定', numrule: '編碼原則' }[CUR.name] + '｜教育訓練（優化 prototype）';
 }
 window.addEventListener('hashchange', route);
 
@@ -716,7 +720,7 @@ Object.assign(C, {
 /*END*/
 
 const USERS = [['u1', '王小明（人資部）'], ['u2', '陳怡君（訓練發展課）'], ['u3', '林志豪（職安室）'], ['u4', '張雅婷（品保部）']];
-const nextCode = () => PX.rule ? crCode(PX.rule) : 'C-2026-' + String(ROWS.length + 1).padStart(4, '0');
+const nextCode = () => nrNextCode('Course');   // 下一個課程編號：由編碼原則的課程規則決定；沒有規則或流水號用完時是空字串
 const PX = { noRule: false, noCat: false, rule: null };   // 原型專用：切換「還沒設定編號規則」「還沒有任何分類」兩種狀態
 const PX_LABEL = { noRule: ['切成「還沒設定編號規則」', '切回「已設定編號規則」'], noCat: ['切成「還沒有任何分類」', '切回「已有分類」'] };
 const INTRO_MAX = 60, CODE_RE = /^[A-Za-z0-9_-]+$/;
@@ -730,29 +734,18 @@ const extRow = f => { const q = NU.q.trim(), dup = f.options.some(o => o[1] === 
 const helpHtml = f => { const t = f.help ? f.help() : '', l = f.helpLink && f.helpLink(); const btn = l ? `<button type="button" id="hl-${f.name}" data-act="${l.act}"${l.t ? ` data-t="${esc(l.t)}"` : ''} class="text-primary hover:underline">${esc(l.text)}${l.act === 'proto-newtab' ? '（另開分頁）' : ''}</button>` : '';
   if (Array.isArray(t)) return t.map(x => `<span class="block">${esc(x)}</span>`).join('') + (btn ? `<span class="block">${btn}</span>` : '');   // 核心 emptyGuide：一句一行
   return esc(t) + (btn ? `${t ? ' ' : ''}${btn}` : ''); };
-/* 課程編號規則：核心 Dialog，欄位照設定頁 CourseCodeRuleCard（前綴、分隔字元、流水號位數、下一個流水號、預覽）。存檔後不離開建立課程表單 */
-const CR_FIELDS = [['prefix', '前綴', 'text'], ['sep', '分隔字元', 'text'], ['digits', '流水號位數', 'number'], ['next', '下一個流水號', 'number']];
-const CR_HELP = { prefix: '只能用英文、數字、-、_，最多 20 個字。留空＝不自動產生編號。', sep: '只能是 - 或 _，也可以不填。', digits: '1 到 10。例如 4 位＝0001。', next: '' };
-const crErrors = r => { const e = {}, int = v => String(v).trim() !== '' && Number.isInteger(Number(v));
-  if (r.prefix.length > 20) e.prefix = '前綴最多 20 個字'; else if (r.prefix && !CODE_RE.test(r.prefix)) e.prefix = '前綴只能用英文、數字、-、_';
-  if (!/^[-_]?$/.test(r.sep)) e.sep = '分隔字元只能是 -、_ 或不填';
-  if (!(int(r.digits) && +r.digits >= 1 && +r.digits <= 10)) e.digits = '位數須介於 1 到 10';
-  if (!(int(r.next) && +r.next >= 1)) e.next = '下一個流水號須為正整數'; return e; };
-const crCode = r => { const body = String(r.next).padStart(+r.digits, '0'); return r.sep && r.prefix.endsWith(r.sep) ? r.prefix + body : r.prefix + r.sep + body; };
-const crPreview = r => Object.keys(crErrors(r)).length ? '' : r.prefix.trim() ? `下一門課將取得：${crCode({ ...r, prefix: r.prefix.trim() })}` : '未設定前綴，新課程不會自動編號';
-function exdCodeRule() { const r = EXD.cr, e = EXD.crErr || {};
-  const fld = ([k, label, type]) => `<div><label class="${C.fLabel}" for="cr-${k}">${label}</label><input id="cr-${k}" data-cr="${k}" type="${type}"${type === 'number' ? ' min="1" step="1" inputmode="numeric"' : ''} value="${esc(r[k])}" class="${cx(C.fInput, e[k] && C.fInputErr)}"${e[k] ? ` aria-invalid="true" aria-describedby="cr-${k}-e"` : ''}>${e[k] ? `<p id="cr-${k}-e" role="alert" class="${C.fErr}">${e[k]}</p>` : CR_HELP[k] ? `<p class="${C.fHelp}">${CR_HELP[k]}</p>` : ''}</div>`;
-  return exDlgShell('課程編號規則', '新課程沒有填編號時，依這個規則自動產生，公司內不重複。這個規則全公司共用。',
-    `<div class="${cx(C.grid, C.g22)}">${CR_FIELDS.map(fld).join('')}</div><p id="cr-preview" role="status" class="text-sm text-foreground">${esc(crPreview(r))}</p><p>${note('T22', '使用者 2026-12-05：設定課程編號規則改用視窗，不離開建立課程表單。誰看得到這個入口由專用權限碼 training.course-code-rule.manage 決定，只給租戶管理員；講師建課時看得到下一個編號，但看不到這個入口。規則是全公司共用')}</p>`,
-    exFoot('code-rule-ok', '儲存規則'), 'max-w-lg'); }
 /* 區段與欄位：course-form-config.ts、course-master-form.ts、course-evaluation-section.ts。
    必填只有「課程名稱」。「分類」選項來自公司的課程分類（use-course-create-form-config.tsx 的 useLmsCategories）。
    勾選框：label 留空、文字放在勾選框右邊（核心 checkbox 的 placeholder），說明在下方。 */
 const NEW_SECTIONS = [
   { id: 'basic', icon: 'file-text', title: '基本資訊', grid: 'g22', fields: [
     { name: 'courseName', label: '課程名稱', type: 'text', required: true, icon: 'file-text', placeholder: '例：職場安全入門', span: 2 },
-    { name: 'courseCode', label: '課程編號', type: 'text', icon: 'hash', help: () => PX.noRule ? '尚未設定課程編號規則，留空則不編號。' : `留空將自動產生，下一個是 ${nextCode()}`,
-      helpLink: () => PX.noRule && can('training.course-code-rule.manage') ? { text: '設定課程編號規則', act: 'code-rule-open' } : null },
+    /* 課程編號：沒有手填權限（training.course.code-override）的人唯讀，只看得到預計編號；有權限的人可以自己填。規則改到「設定 › 編碼原則」設定 */
+    { name: 'courseCode', label: '課程編號', type: 'text', icon: 'hash', readOnly: () => !can(NR_OVERRIDE),
+      help: () => PX.noRule ? (can(NR_OVERRIDE) ? '尚未設定編碼原則。留空的話，這門課不會有編號。' : '尚未設定編碼原則，課程建立後不會有編號。')
+        : !nextCode() ? '課程編號流水號已用完，請管理者到編碼原則新增規則或加長位數。'
+        : can(NR_OVERRIDE) ? `留空將自動產生，下一個是 ${nextCode()}` : `存檔後自動產生，預計是 ${nextCode()}（實際以存檔為準）`,
+      helpLink: () => PX.noRule && can('training.course-code-rule.manage') ? { text: '前往編碼原則設定', act: 'proto-newtab', t: '編碼原則' } : null },
     { name: 'estimatedHours', label: '預估時數（小時）', type: 'number', icon: 'clock', min: 0, max: 9999, step: 0.5, placeholder: '例：1.5', help: () => '以 0.5 小時為單位。' },
     { name: 'category', label: '分類', type: 'select', clearable: true, get options() { return PX.noCat ? [] : CATS; },
       help: () => !PX.noCat ? '' : can('training.category.manage') ? ['目前沒有可選的項目'] : ['目前沒有可選的項目', '請洽管理員新增選項'],   // 文字用核心共用字串（common.emptyOptions）
@@ -817,7 +810,7 @@ function controlHtml(f) {
   if (f.type === 'select') return `<div data-selbox="${f.name}">${selHtml(f)}</div>`;
   if (f.type === 'textarea') return `<textarea id="in-${f.name}" data-fin="${f.name}" rows="5" placeholder="${esc(f.placeholder || '')}" class="${C.fTextarea}">${esc(v)}</textarea>`;
   if (f.type === 'checkbox') return `<label class="${C.fCheckLabel}"><input id="in-${f.name}" data-fin="${f.name}" type="checkbox" data-form-control class="${C.fCheck}"${v ? ' checked' : ''}><span class="${C.fCheckText}">${esc(f.checkText || '')}</span></label>`;
-  return `<div class="${C.rel}">${f.icon ? `<div class="${C.fIconBox}">${ic(f.icon, C.i4)}</div>` : ''}<input id="in-${f.name}" data-fin="${f.name}" type="${f.type}"${f.numeric ? ' inputmode="numeric"' : ''}${f.min != null ? ` min="${f.min}" max="${f.max}" step="${f.step || 1}"` : ''} placeholder="${esc(f.placeholder || '')}" value="${esc(v)}" class="${cx(C.fInput, f.icon && C.ps10)}"></div>`;
+  return `<div class="${C.rel}">${f.icon ? `<div class="${C.fIconBox}">${ic(f.icon, C.i4)}</div>` : ''}<input id="in-${f.name}" data-fin="${f.name}" type="${f.type}"${f.numeric ? ' inputmode="numeric"' : ''}${f.min != null ? ` min="${f.min}" max="${f.max}" step="${f.step || 1}"` : ''} placeholder="${esc(f.placeholder || '')}" value="${esc(v)}"${f.readOnly && f.readOnly() ? ' readonly aria-readonly="true"' : ''} class="${cx(C.fInput, f.icon && C.ps10)}"></div>`;
 }
 function fieldHtml(f) {
   const show = !f.show || f.show(F);
@@ -890,9 +883,10 @@ function syncNew(changed) {
 function submitNew() {
   Object.keys(NU.errors).forEach(n => setErr(n, ''));
   if (!String(F.courseName || '').trim()) setErr('courseName', '此欄位為必填');
-  const code = String(F.courseCode || '').trim(), hrs = String(F.estimatedHours ?? '').trim();
+  const code = can(NR_OVERRIDE) ? String(F.courseCode || '').trim() : '', hrs = String(F.estimatedHours ?? '').trim();   // 沒有手填權限：一律自動編號
   if (code && !CODE_RE.test(code)) setErr('courseCode', '課程編號只能用英文、數字、-、_');
   else if (code.length > 64) setErr('courseCode', '最多 64 字');
+  else if (!code && nrActive('Course') && nrFull(nrActive('Course'))) setErr('courseCode', '課程編號流水號已用完，請管理者到編碼原則新增規則或加長位數');   // 用完就擋下，不自動加位數
   if (hrs && !(Number(hrs) >= 0 && Number(hrs) <= 9999 && Number.isInteger(Number(hrs) * 2))) setErr('estimatedHours', '請以 0.5 小時為單位，例如 1、1.5、2');
   if (String(F.shortIntro || '').trim().length > INTRO_MAX) setErr('shortIntro', `簡短介紹不可超過 ${INTRO_MAX} 個字`);
   if (Number(F.retrainingMonths) > 0 && F.retrainingBasis === 'fixed_date') {
@@ -903,8 +897,8 @@ function submitNew() {
   $('#sn').innerHTML = snHtml();
   const first = NEW_FIELDS.find(f => NU.errors[f.name]);
   if (first) { $('#field-' + first.name).scrollIntoView({ block: 'center' }); $('#in-' + first.name).focus(); return; }
-  const id = String(F.courseCode || '').trim() || nextCode();
-  if (!String(F.courseCode || '').trim() && PX.rule) PX.rule.next = String(+PX.rule.next + 1);   // 自動編號用掉一個流水號
+  const id = code || nextCode() || 'X-' + String(ROWS.length + 1).padStart(4, '0');   // 沒有規則又沒填：正式系統編號是空白；原型的課程要有代號，這裡給一個內部代號
+  if (!code) nrTake('Course');   // 自動編號用掉一個流水號
   ROWS.push({ id, courseName: F.courseName.trim(), category: optLabel(fieldOf('category'), F.category), estimatedHours: Number(F.estimatedHours) || 0,
     enrollmentCount: 0, isPublished: 0, ttqs: F.ttqsTrainingType || '', difficulty: F.difficulty || '', description: F.description || '', chapters: [] });
   go(builderPath(id));                         // 現況：建立成功後直接進內容編輯器
@@ -938,8 +932,6 @@ document.addEventListener('input', e => {
   if (d.selInput) { NU.q = e.target.value; refreshSel(d.selInput, true); }
   if (d.fin) { F[d.fin] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; syncNew(d.fin); }
   if (d.count) $('#' + d.count).textContent = e.target.value.trim().length;
-  if (d.cr && EXD.kind === 'coderule') { EXD.cr[d.cr] = e.target.value; $('#cr-preview').textContent = crPreview(EXD.cr);
-    const p = $(`#cr-${d.cr}-e`); if (p) { delete EXD.crErr[d.cr]; p.removeAttribute('role'); p.className = C.fHelp; p.textContent = CR_HELP[d.cr]; e.target.removeAttribute('aria-invalid'); C.fInputErr.split(' ').forEach(c => e.target.classList.remove(c)); } }   // 改了就收掉這一欄的錯誤
 });
 document.addEventListener('click', e => {
   const n = e.target.dataset && e.target.dataset.selInput;
@@ -1304,13 +1296,8 @@ VIEWS.new = cur => {
 };
 Object.assign(ACT, {
   'wz-toggle': () => { WZ.open = !WZ.open; VIEWS.new(CUR); },
-  'px-toggle': el => { const k = el.dataset.k; PX[k] = !PX[k]; if (k === 'noRule') PX.rule = null; if (k === 'noCat') { F.category = ''; refreshSel('category'); } ['courseCode', 'category'].forEach(n => syncNew(n)); el.textContent = PX_LABEL[k][+PX[k]]; },
+  'px-toggle': el => { const k = el.dataset.k; PX[k] = !PX[k]; if (k === 'noRule') nrSetCourse(!PX.noRule); if (k === 'noCat') { F.category = ''; refreshSel('category'); } ['courseCode', 'category'].forEach(n => syncNew(n)); el.textContent = PX_LABEL[k][+PX[k]]; },
   'proto-newtab': el => toast(`原型：這裡會另開分頁到「${el.dataset.t}」設定頁，回來後這個欄位會自動更新`),
-  'code-rule-open': el => { Object.assign(EXD, { kind: 'coderule', opener: el.id, crErr: null, cr: { prefix: '', sep: '-', digits: '4', next: '1', ...(PX.rule || {}) } }); exDlg(); $('#cr-prefix')?.focus(); },
-  'code-rule-ok': () => { const r = EXD.cr; r.prefix = r.prefix.trim(); const e = crErrors(r), bad = Object.keys(e)[0];
-    if (bad) { EXD.crErr = e; exDlg(); $('#cr-' + bad)?.focus(); return; }
-    PX.rule = r.prefix ? { ...r } : null; PX.noRule = !r.prefix; EXD.kind = null; EXD.crErr = null; exDlg(); syncNew('courseCode');
-    const b = $('#px-noRule'); if (b) b.textContent = PX_LABEL.noRule[+PX.noRule]; ($('#hl-courseCode') || $('#in-courseCode'))?.focus({ preventScroll: true }); toast('編號規則已儲存'); },
   'wz-close': () => { const had = !!CUR.id; WZ.back = null; if (had) wzLeave(CUR.id); go(R_LIST); if (had) toast('課程保持草稿；其餘設定可在課程頁繼續'); },
   'wz-builder': () => { WZ.back = CUR.id; go(builderPath(CUR.id)); },
   'wz-publish': () => { const r = course(CUR.id); r.isPublished = 1; WZ.back = null; wzLeave(r.id); go(wsPath(r.id)); toast('課程已上架'); },
@@ -1324,7 +1311,7 @@ Object.assign(ACT, {
     if (ROWS.length > before) { const id = ROWS[ROWS.length - 1].id; WZ.formFor = id; go(wzPath(id, 'content')); toast('課程已建立（草稿），接著設定課程內容'); }
   },
 });
-['wz-toggle', 'wz-close', 'wz-builder', 'wz-publish', 'wz-save', 'px-toggle', 'proto-newtab', 'code-rule-open', 'code-rule-ok'].forEach(a => NO_RENDER.add(a));
+['wz-toggle', 'wz-close', 'wz-builder', 'wz-publish', 'wz-save', 'px-toggle', 'proto-newtab'].forEach(a => NO_RENDER.add(a));
 
 /* ══ 3. 課程工作區（DetailTemplate；從課程工作台進來＝管理視角）══ */
 const wsPath = (id, tab) => `${R_LIST}/${encodeURIComponent(id)}${tab ? '?tab=' + tab : ''}`;
@@ -1698,7 +1685,7 @@ const exDlgShell = (title, desc, body, foot, size = 'max-w-2xl') => `<div class=
     ${body}<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end bg-background border-t border-border" style="position:sticky;bottom:-1.5rem;margin:0 -1.5rem -1.5rem;padding:1rem 1.5rem 1.5rem;z-index:1">${foot}</div></div>`;   // 按鈕列：核心 DialogFooter；內容太長時固定在視窗底部（核心沒有定義，自己寫）
 function exDlg() { let n = $('#ex-dlg'); if (!EXD.kind) { if (n) n.remove(); return; }
   if (!n) { n = document.createElement('div'); n.id = 'ex-dlg'; document.body.appendChild(n); }
-  n.innerHTML = { pick: exdPick, imp: exdImport, newq: exdNewQ, sample: exdSample, confirm: exdConfirm, cats: exdCats, attedit: exdAttEdit, attqr: exdAttQr, attrule: exdAttRule, cohort: exdCohort, notice: exdNotice, comp: exdComp, attses: exdAttSes, coderule: exdCodeRule, block: exdBlock, mat: exdMat, matver: exdMatVer, matview: exdMatView }[EXD.kind](); }
+  n.innerHTML = { pick: exdPick, imp: exdImport, newq: exdNewQ, sample: exdSample, confirm: exdConfirm, cats: exdCats, attedit: exdAttEdit, attqr: exdAttQr, attrule: exdAttRule, cohort: exdCohort, notice: exdNotice, comp: exdComp, attses: exdAttSes, block: exdBlock, mat: exdMat, matver: exdMatVer, matview: exdMatView }[EXD.kind](); }
 const exdTo = () => { const d = exDraft(); return `<select id="exd-to" data-exd="to" class="${C.fInput}"><option value="">只放進題庫</option>${(d && d.qz ? d.qz.parts : []).filter(p => p.mode === 'pick').map(p => `<option value="${p.id}"${EXD.to === p.id ? ' selected' : ''}>放進題庫，並加進「${esc(p.name)}」</option>`).join('')}</select>`; };
 function exdPickList() {
   const d = exD(), p = exPart(EXD.part), taken = new Set(d.qz.parts.filter(x => x !== p && x.mode === 'pick').flatMap(x => x.q)), kw = EXD.q.trim();
@@ -2696,6 +2683,202 @@ document.addEventListener('submit', e => { if (e.target.id !== 'mset-form') retu
   Object.assign(MAT_SET, { ...d, deadlineDays: days, chk: { ...d.chk } }); MS.d = null;
   VIEWS.mset(); document.getElementById('mset-save')?.focus({ preventScroll: true }); toast('已儲存教材與講義設定'); });
 window.addEventListener('hashchange', () => { if (parseRoute().name !== 'mset') { MS.d = null; MS.err = {}; } });   // 離開設定頁就丟掉沒儲存的草稿（正式程式由離開提示處理）
+/* ══ 設定 › 編碼原則（N2-U1）：訓練頁內嵌核心 NumberingRulesPanel（app="smarter_training"），取代原本的「課程編號規則」視窗。
+   列表＝核心 ListTemplate（wrapInCard）；點一列開核心 PreviewDrawerShell，四個分頁；文案照核心 coreNumbering 語系檔。
+   原型沒有做的：積木拖曳（正式畫面可以拖，也可以用左移／右移按鈕）、套用條件的編輯器（正式畫面用核心簽核條件的同一個元件）。 */
+const NR_ROUTE = '/training/settings/course-code', NR_MANAGE = 'training.course-code-rule.manage', NR_OVERRIDE = 'training.course.code-override';
+{ const n = NAV.settings.find(x => x.route === NR_ROUTE); if (n) n.label = '編碼原則'; }
+NAV_PERM_BY_ROUTE[NR_ROUTE] = NR_MANAGE;
+PERSONAS.filter(p => p.name === '租戶管理員').forEach(p => p.codes.includes(NR_OVERRIDE) || p.codes.push(NR_OVERRIDE));   // 手動填編號：只有公司擁有者與管理者
+const NR_TOK = { YYYY: '四碼年度', YY: '兩碼年度', MM: '月份', ABBR: '公司縮寫', DEPT: '部門代碼' };
+const NR_SAMPLE = { YYYY: '2026', YY: '26', MM: '12', ABBR: 'AC', DEPT: 'MF' };
+const NR_BASE = ['YYYY', 'YY', 'MM', 'ABBR'];
+/* 單據種類與可用積木由各模組宣告，這裡是示意。def＝「用預設樣式建立」會建的樣式 */
+const NR_TARGETS = [
+  { k: 'Course', label: '課程', miss: '新建的課程不會有編號。', tokens: NR_BASE, defName: '課程編號', def: [['lit', 'C-'], ['ctr', 4]] },
+  { k: 'Handout', label: '講義', miss: '自編講義要有啟用的規則才能取得編號。', tokens: [...NR_BASE, 'DEPT'], defName: '自編講義編號', def: [['tok', 'DEPT'], ['lit', '-'], ['ctr', 4]] },
+  { k: 'Quiz', label: '測驗', miss: '新建的測驗不會有編號。', tokens: [...NR_BASE, 'DEPT'], defName: '測驗編號', def: [['lit', 'Q-'], ['tok', 'DEPT'], ['lit', '-'], ['ctr', 4]] },
+];
+const NR_RESET = [['never', '不重設'], ['yearly', '每年'], ['monthly', '每月'], ['fiscal_year', '每個會計年度']];
+const NR = { q: '', d: null, opener: '', tab: 'pattern', err: '', lit: '', litErr: '', seq: 3, demo: '', rules: [
+  { id: 'nr1', name: '沿用原課程編號規則', target: 'Course', parts: [['lit', 'C-2026-'], ['ctr', 4]], priority: 0, enabled: true, reset: 'never', scope: [], start: 1, next: ROWS.length + 1, warn: 90, manual: true,
+    hist: [['王小明', '2026/12/1 09:12', '預警門檻', '80', '90'], ['系統', '2026/11/28 02:00', '編號樣式', '（原課程編號規則）', 'C-2026-{####}']] },
+  { id: 'nr2', name: '自編講義編號', target: 'Handout', parts: [['tok', 'DEPT'], ['lit', '-'], ['ctr', 4]], priority: 0, enabled: true, reset: 'never', scope: ['DEPT'], start: 1, next: 14, warn: 90, manual: false, hist: [] },
+] };
+const nrT = k => NR_TARGETS.find(t => t.k === k);
+const nrPattern = parts => parts.map(([t, v]) => t === 'lit' ? v : t === 'tok' ? `{${v}}` : `{${'#'.repeat(v)}}`).join('');
+const nrCode = (parts, n) => parts.map(([t, v]) => t === 'lit' ? v : t === 'tok' ? NR_SAMPLE[v] : String(n).padStart(v, '0')).join('');
+const nrDigits = parts => (parts.find(p => p[0] === 'ctr') || [0, 0])[1];
+const nrMax = r => 10 ** nrDigits(r.parts) - 1;
+const nrActive = k => NR.rules.filter(r => r.target === k && r.enabled).sort((a, b) => b.priority - a.priority)[0];
+const nrFull = r => r.next > nrMax(r);
+const nrNear = r => nrDigits(r.parts) > 0 && (r.next - 1) / nrMax(r) >= r.warn / 100;
+const nrNextCode = k => { const r = nrActive(k); return r && !nrFull(r) ? nrCode(r.parts, r.next) : ''; };
+const nrTake = k => { const r = nrActive(k); if (r) r.next++; };
+const nrSyncPx = () => { PX.noRule = !nrActive('Course'); };
+const nrQuick = k => { const t = nrT(k); NR.rules.push({ id: 'nr' + NR.seq++, name: t.defName, target: k, parts: t.def.map(p => [...p]), priority: 0, enabled: true, reset: 'never', scope: t.def.some(p => p[1] === 'DEPT') ? ['DEPT'] : [], start: 1, next: 1, warn: 90, manual: k === 'Course', hist: [] }); nrSyncPx(); };
+const nrSetCourse = on => { const rs = NR.rules.filter(r => r.target === 'Course'); if (on && !rs.length) nrQuick('Course'); else rs.forEach((r, i) => { r.enabled = on && i === 0; }); nrSyncPx(); };
+const nrHas = (d, ks) => d.parts.some(p => p[0] === 'tok' && ks.includes(p[1]));
+const nrViol = d => { const v = [], c = d.parts.filter(p => p[0] === 'ctr').length;
+  if (!d.parts.length) return ['樣式不能是空的'];
+  if (c !== 1) v.push('樣式必須恰好有一組流水號');
+  if (/^[=+\-@]/.test(nrPattern(d.parts))) v.push('樣式第一個字不能是 = + - @（避免試算表公式注入）');
+  return v; };
+const nrConf = d => { const e = [], o = NR.rules.find(r => r.id !== d.id && r.enabled && d.enabled && r.target === d.target && r.priority === d.priority);
+  if ((d.reset === 'yearly' && !nrHas(d, ['YYYY', 'YY'])) || (d.reset === 'monthly' && !(nrHas(d, ['YYYY', 'YY']) && nrHas(d, ['MM']))) || (d.reset === 'fiscal_year' && !nrHas(d, ['YYYY', 'YY']))) e.push('會重設的規則，樣式必須顯示對應的年度或月份');
+  if (d.scope.some(k => !nrHas(d, [k]))) e.push('分開計數的維度必須出現在樣式中');
+  if (o) e.push(`與其他規則的條件重疊且優先序相同（規則「${o.name}」）`);
+  return e; };
+const nrWarn = (d, orig) => { const w = [];
+  if (orig && orig.next > orig.start && nrPattern(orig.parts) !== nrPattern(d.parts)) w.push('樣式與已發出的編號格式不同：舊編號不變，新編號接續');
+  if (nrHas(d, ['DEPT']) && !d.scope.includes('DEPT')) w.push('樣式顯示了某個維度，但流水號沒有依它分開計數（共用一條流水號）');
+  return w; };
+const nrBlank = () => ({ id: null, name: '', target: 'Course', parts: [], priority: 0, enabled: true, reset: 'never', scope: [], start: 1, next: 1, warn: 90, manual: false, hist: [] });
+const nrOrig = () => NR.d && NR.rules.find(r => r.id === NR.d.id);
+const nrDirty = () => JSON.stringify(NR.d) !== JSON.stringify(nrOrig() || nrBlank());
+const nrChip = p => p[0] === 'lit' ? p[1] : p[0] === 'tok' ? NR_TOK[p[1]] : `${p[1]} 碼流水號`;
+const NR_BOX = 'rounded-md border border-border p-3';
+const NR_ICON_BTN = 'inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+function nrDrawer() {
+  $('#nr-drawer')?.remove(); const d = NR.d; if (!d) return;
+  const t = nrT(d.target), orig = nrOrig(), isNew = !orig, viol = nrViol(d), conf = viol.length ? [] : nrConf(d), warns = viol.length ? [] : nrWarn(d, orig), hasCtr = nrDigits(d.parts) > 0;
+  const reasons = [viol.length ? `樣式有 ${viol.length} 個問題` : '', conf.length ? '與其他規則衝突' : ''].filter(Boolean);
+  const tabs = [['pattern', '編號樣式', viol.length], ['counter', '流水號'], ['conditions', '套用條件'], ...(isNew ? [] : [['history', '變更歷程']])];
+  if (!tabs.some(x => x[0] === NR.tab)) NR.tab = 'pattern';
+  const h3 = s => `<h3 class="text-sm font-semibold text-foreground">${s}</h3>`;
+  const help = s => `<p class="${C.fHelp}">${s}</p>`;
+  const basics = `<div class="grid gap-4 sm:grid-cols-2">
+      <div><label class="${C.fLabel}" for="nr-name">規則名稱</label><input id="nr-name" data-nr="name" type="text" maxlength="80" value="${esc(d.name)}" class="${C.fInput}"${NR.err === 'name' ? ' aria-invalid="true" aria-describedby="nr-name-e"' : ''}>${NR.err === 'name' ? `<p id="nr-name-e" role="alert" class="${C.fErr}">請輸入規則名稱</p>` : ''}</div>
+      <div><label class="${C.fLabel}" for="nr-target">單據種類</label><select id="nr-target" data-nr="target" class="${C.fInput}"${isNew ? '' : ' disabled aria-describedby="nr-target-h"'}>${NR_TARGETS.map(x => `<option value="${x.k}"${x.k === d.target ? ' selected' : ''}>${x.label}</option>`).join('')}</select>${isNew ? '' : `<p id="nr-target-h" class="${C.fHelp}">已建立的規則不能更換單據種類，要換請新增一條規則</p>`}</div>
+      <div><label class="${C.fLabel}" for="nr-priority">優先序</label><input id="nr-priority" data-nr="priority" type="number" step="1" inputmode="numeric" value="${d.priority}" class="${C.fInput}" aria-describedby="nr-priority-h"><p id="nr-priority-h" class="${C.fHelp}">同一筆單據符合多條規則時，數字大的優先</p></div>
+      <div class="flex items-end"><label class="${C.fCheckLabel}"><input id="nr-enabled" data-nr="enabled" type="checkbox" class="${C.fCheck}"${d.enabled ? ' checked' : ''}><span class="${C.fCheckText}">啟用此規則</span></label></div></div>`;
+  const addBtn = (k, label, dis) => `<button type="button" id="nr-add-${k}" data-act="nr-add" data-k="${k}"${dis ? ' disabled' : ''} aria-label="加入「${label}」" class="${C.btnRow} min-h-[44px]">${ic('plus', C.i35)}${label}</button>`;
+  const palette = `<section class="space-y-2">${h3('可用積木')}<p class="${C.muted}">拖曳積木到下方樣式列，或按積木直接加到最後${note('編碼-3', '原型只做「按積木加到最後」和左移、右移、刪除按鈕；正式畫面另外可以拖曳。可用的積木由各單據種類宣告，不同單據不一樣（例如講義、測驗多一個「部門代碼」）')}</p>
+      <div class="flex flex-wrap gap-2">${t.tokens.map(k => addBtn(k, NR_TOK[k])).join('')}${addBtn('ctr', '流水號', hasCtr)}</div>
+      ${hasCtr ? `<p class="${C.fHelp}">樣式已有流水號（每條規則恰好一組）</p>` : ''}
+      <div class="flex flex-wrap items-end gap-2"><div><label class="${C.fLabel}" for="nr-lit">固定文字</label><input id="nr-lit" data-nr="lit" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="例：MR-" value="${esc(NR.lit)}" class="${C.fInput.replace('w-full', 'w-40')} font-mono"${NR.litErr ? ' aria-invalid="true" aria-describedby="nr-lit-e"' : ''}></div><button type="button" id="nr-add-lit" data-act="nr-add-lit" class="${C.btnO}">加入固定文字</button></div>
+      ${NR.litErr ? `<p id="nr-lit-e" role="alert" class="${C.fErr}">${NR.litErr}</p>` : ''}</section>`;
+  const chipTone = p => p[0] === 'ctr' ? 'border-primary bg-primary/10' : p[0] === 'tok' ? 'border-border bg-muted' : 'border-dashed border-border bg-background';
+  const canvas = `<section class="space-y-2">${h3('樣式列')}
+      <ul aria-label="編號樣式積木列" class="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border p-2 min-h-[60px]">${d.parts.length ? d.parts.map((p, i) => { const l = esc(nrChip(p));
+        return `<li class="inline-flex items-center rounded-md border ${chipTone(p)}"><span class="px-3 text-sm font-mono text-foreground">${l}</span>
+          <button type="button" id="nr-l-${i}" data-act="nr-mv" data-i="${i}" data-d="-1"${i ? '' : ' disabled'} aria-label="將「${l}」左移" class="${NR_ICON_BTN}">${ic('chevron-right', C.i4, 'transform:rotate(180deg)')}</button>
+          <button type="button" id="nr-r-${i}" data-act="nr-mv" data-i="${i}" data-d="1"${i < d.parts.length - 1 ? '' : ' disabled'} aria-label="將「${l}」右移" class="${NR_ICON_BTN}">${ic('chevron-right', C.i4)}</button>
+          <button type="button" id="nr-x-${i}" data-act="nr-rm" data-i="${i}" aria-label="刪除「${l}」" class="${NR_ICON_BTN}">${ic('x', C.i4)}</button></li>`; }).join('') : `<li class="${C.muted} px-2">尚未加入積木</li>`}</ul>
+      <p class="text-sm text-foreground">樣式：<span class="font-mono">${esc(nrPattern(d.parts)) || '—'}</span></p></section>`;
+  const violBox = viol.length ? `<div role="alert" class="rounded-md border border-border bg-error-light p-3 text-sm text-error-on-surface"><p class="font-medium">樣式有問題，請依提示修正</p><ul class="mt-1 list-disc ps-5">${viol.map(v => `<li>${v}</li>`).join('')}</ul></div>` : '';
+  const third = d.reset === 'never' ? ['第三筆', nrCode(d.parts, d.start + 2)] : ['跨期後第一筆', nrCode(d.parts, d.start)];
+  const ex = [['第一筆', nrCode(d.parts, d.start)], ['下一筆', nrCode(d.parts, d.start + 1)], third];
+  const preview = `<section class="${NR_BOX} space-y-2">${h3('即時預覽')}<div role="status" aria-live="polite" class="space-y-2 text-sm">
+      ${orig && nrNear(orig) ? `<p class="rounded-md bg-warning-light p-2 text-warning-on-surface">流水號即將用完：本期已用到預警門檻，請加長位數或新增規則</p>` : ''}
+      ${viol.length ? `<p class="text-muted-foreground">樣式有問題，修正後才會試算</p>` : `<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">${ex.map(([k, v]) => `<dt class="text-muted-foreground">${k}</dt><dd class="font-mono text-foreground">${esc(v)}</dd>`).join('')}</dl>
+        <p class="text-foreground">${orig && !d.scope.length && !nrFull(orig) ? `下一號約為：<span class="font-mono">${esc(nrCode(d.parts, orig.next))}</span>` : orig && !d.scope.length ? '' : '下一號：需單據的分組值才能估算'}</p>`}</div></section>`;
+  const conflicts = `<section class="space-y-2">${h3('衝突檢查')}
+      ${conf.length ? `<div role="alert" class="rounded-md border border-border bg-error-light p-3 text-sm text-error-on-surface"><p class="font-medium">有衝突，無法儲存</p><ul class="mt-1 list-disc ps-5">${conf.map(v => `<li>${esc(v)}</li>`).join('')}</ul></div>` : ''}
+      ${warns.length ? `<ul class="rounded-md bg-warning-light p-3 text-sm text-warning-on-surface list-disc ps-8 space-y-1">${warns.map(v => `<li>${v}</li>`).join('')}</ul>` : ''}
+      ${conf.length || warns.length ? '' : `<p class="${C.muted}">${viol.length ? '樣式修正後才會檢查' : '沒有衝突'}</p>`}</section>`;
+  const num = (id, k, label, v, attrs, hint) => `<div><label class="${C.fLabel}" for="${id}">${label}</label><input id="${id}" data-nr="${k}" type="number" inputmode="numeric" value="${v}" ${attrs} class="${C.fInput.replace('w-full', 'w-32')}" aria-describedby="${id}-h"><p id="${id}-h" class="${C.fHelp}">${hint}</p></div>`;
+  const counter = `<div class="space-y-5">
+      <div><label class="${C.fLabel}" for="nr-digits">流水號位數</label>${hasCtr ? `<select id="nr-digits" data-nr="digits" class="${C.fInput.replace('w-full', 'w-32')}">${[3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}"${n === nrDigits(d.parts) ? ' selected' : ''}>${n} 碼</option>`).join('')}</select>` : `<p id="nr-digits" class="${C.muted}">樣式還沒有流水號，請先在「編號樣式」加入流水號積木</p>`}</div>
+      <div><label class="${C.fLabel}" for="nr-reset">重設週期</label><select id="nr-reset" data-nr="reset" class="${C.fInput.replace('w-full', 'w-full sm:w-72')}" aria-describedby="nr-reset-h">${NR_RESET.map(([v, l]) => `<option value="${v}"${v === d.reset ? ' selected' : ''}>${l}</option>`).join('')}</select><p id="nr-reset-h" class="${C.fHelp}">決定流水號何時從頭起算；會重設的規則，樣式必須顯示對應的年度或月份</p></div>
+      ${t.tokens.includes('DEPT') ? `<fieldset class="space-y-1"><legend class="${C.fLabel}">流水號依下列維度分開計數</legend><label class="${C.fCheckLabel}"><input id="nr-scope-DEPT" data-nr-scope="DEPT" type="checkbox" class="${C.fCheck}"${d.scope.includes('DEPT') ? ' checked' : ''}><span class="${C.fCheckText}">部門代碼</span></label>${help('不勾選＝全公司共用一條流水號')}</fieldset>` : ''}
+      ${num('nr-start', 'start', '起始號', d.start, 'min="1" step="1"', '每個新的計數（每期、每組）第一次取號時生效；已發號後不可改')}
+      ${num('nr-warn', 'warn', '預警門檻（%）', d.warn, 'min="1" max="99" step="1"', '本期流水號用到這個比例時，規則頁與預覽會提示「流水號即將用完」')}
+      <div><label class="${C.fCheckLabel}"><input id="nr-manual" data-nr="manual" type="checkbox" class="${C.fCheck}"${d.manual ? ' checked' : ''}><span class="${C.fCheckText}">允許手動指定編號（仍需該單據的手動指定權限碼，並留稽核）</span></label>${note('編碼-4', '課程：只有公司擁有者與管理者有手動指定的權限，每次手填或改號都留紀錄。講義是否允許手填，等您決定（建議不允許）')}</div></div>`;
+  const conditions = `<div class="space-y-3"><p class="${C.muted}">同一群組內全部成立（且），群組之間任一成立（或）；不設條件＝這類單據全部套用</p>
+      <p class="${NR_BOX} text-sm text-foreground">不設條件（這類單據全部套用）</p>
+      <p class="text-xs text-muted-foreground">原型沒有做條件編輯器。正式畫面用核心簽核條件的同一個元件，可以依單據的欄位（例如部門、分類）設定哪些單據套用這條規則。</p></div>`;
+  const history = `<section class="space-y-3">${h3('變更歷程')}${d.hist.length ? `<ol class="space-y-2">${d.hist.map(([by, at, f, o, n]) => `<li class="${NR_BOX} text-sm text-foreground">${esc(by)} 於 ${esc(at)} 將「${esc(f)}」從「${esc(o)}」改為「${esc(n)}」</li>`).join('')}</ol>` : `<p class="${C.muted}">尚無變更紀錄</p>`}</section>`;
+  const body = { pattern: `<div class="space-y-6">${basics}${palette}${canvas}${violBox}${preview}${conflicts}</div>`, counter, conditions, history }[NR.tab];
+  const foot = `${reasons.length ? `<div class="flex flex-wrap items-center gap-2 pb-2"><p id="nr-reasons" role="status" aria-live="polite" class="text-sm text-warning-on-surface">目前無法儲存：${reasons.join('、')}</p>${NR.tab !== 'pattern' ? `<button type="button" data-act="nr-tab" data-k="pattern" class="text-sm text-primary hover:underline">回到樣式</button>` : ''}</div>` : ''}
+    <div class="flex flex-wrap items-center justify-end gap-2">${orig && orig.enabled ? `<button type="button" id="nr-disable" data-act="nr-disable" title="編碼規則只能停用、不能刪除，避免已發出的編號失去來源" class="${C.btnO} mr-auto">停用</button>` : ''}
+      <button type="button" id="nr-cancel" data-act="nr-close" class="${C.btnS}">取消</button><button type="button" id="nr-save" data-act="nr-save"${reasons.length ? ' disabled aria-describedby="nr-reasons"' : ''} class="${C.btnP}">儲存</button></div>`;
+  const html = `<div id="nr-drawer"><div data-act="nr-close" class="fixed inset-0 z-50 bg-black/80"></div>
+    <div role="dialog" aria-modal="true" aria-labelledby="nr-d-title" class="fixed z-50 bg-background shadow-lg transition ease-in-out inset-y-0 right-0 border-l flex flex-col overflow-hidden h-full p-0 gap-0" style="width:min(100vw, calc(100vw - 240px));max-width:min(100vw, 960px);min-width:min(100vw, 480px)">
+      <div class="px-4 sm:px-6 pt-4 pe-14"><h2 id="nr-d-title" class="text-lg font-semibold text-foreground break-words">${isNew ? '新增編碼規則' : `編輯編碼規則：${esc(orig.name)}`}</h2></div>
+      <div class="px-2 sm:px-4 border-b border-border"><div role="tablist" aria-label="編碼規則設定" class="${CORE.tabList}">${tabs.map(([k, l, n]) => `<button type="button" role="tab" id="nr-tab-${k}" data-act="nr-tab" data-k="${k}" aria-selected="${NR.tab === k}" class="${cx(CORE.tab, NR.tab === k ? CORE.tabOn : CORE.tabOff)}">${l}${n ? `<span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-error-light text-error-on-surface">${n}</span>` : ''}</button>`).join('')}</div></div>
+      <div class="flex-1 min-h-0 relative"><div class="absolute inset-0 overflow-y-auto overflow-x-hidden"><div role="tabpanel" aria-labelledby="nr-tab-${NR.tab}" class="p-4 sm:p-6">${body}</div></div></div>
+      <div class="border-t border-border px-4 sm:px-6 py-3 bg-background">${foot}</div>
+      <button type="button" data-act="nr-close" class="absolute right-2 top-2 inline-flex items-center justify-center rounded-full p-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-system-primary/40">${ic('x', 'h-5 w-5')}<span class="sr-only">關閉</span></button></div></div>`;
+  const dlg = $('#ex-dlg'); if (dlg) dlg.insertAdjacentHTML('beforebegin', html); else document.body.insertAdjacentHTML('beforeend', html);
+}
+VIEWS.numrule = () => {
+  const q = NR.q.trim().toLowerCase(), rows = NR.rules.filter(r => !q || r.name.toLowerCase().includes(q) || nrPattern(r.parts).toLowerCase().includes(q));
+  const missing = NR_TARGETS.filter(t => !nrActive(t.k));
+  const head = `<div class="flex items-center gap-3 min-w-0"><div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 bg-module-primary/15">${ic('hash', 'w-5 h-5 text-module-primary')}</div>
+    <div class="min-w-0"><div class="flex items-baseline gap-2"><h1 class="smarter-page-title font-bold text-foreground truncate">編碼原則</h1>${note('編碼-1', '原本的「課程編號規則」視窗換成核心的編碼原則面板：規則列表加抽屜（編號樣式、流水號、套用條件、變更歷程）。課程、講義、測驗的編號規則都在這一頁設定，和核心「編碼原則」總頁是同一套。誰看得到：持「管理訓練編號規則」權限的人（公司擁有者、管理者、課程管理者、部門主管）；講師、助教看不到。講義與測驗兩種單據要等之後兩段做完才會出現在這裡')}</div>
+    <p class="${C.muted}">設定課程、講義、測驗的編號樣式、流水號與套用條件；範例由伺服器試算。</p></div></div>`;
+  const banner = missing.length ? `<div role="status" class="rounded-lg border border-border bg-warning-light p-3 sm:p-4 space-y-2 text-sm text-warning-on-surface"><p class="font-medium">有單據種類還沒有啟用的編碼規則${note('編碼-2', '提案，等您確認：還沒有規則的單據種類在這裡提示，並可以按一下用預設樣式建立，不用自己排積木。預設樣式：課程 C-{####}、講義 {DEPT}-{####}、測驗 Q-{DEPT}-{####}（測驗加 Q- 是為了不和講義同號；要完全比照講義也可以）。已經有規則、只是停用的單據種類不給這個按鈕，請重新啟用原本的規則，避免同一種單據出現兩條一樣的規則。這一塊是訓練頁自己加在核心面板上方的')}</p>
+      <ul class="space-y-2">${missing.map(t => { const off = NR.rules.some(r => r.target === t.k);   // 已有（停用的）規則就不再建第二條，請管理者重新啟用
+        return `<li class="flex flex-wrap items-center justify-between gap-2"><span>${t.label}：${off ? '規則已停用。' : ''}${t.miss}</span>${off ? `<span id="nr-off-${t.k}">點下方的規則，勾選「啟用此規則」即可重新啟用。</span>` : `<button type="button" id="nr-quick-${t.k}" data-act="nr-quick" data-k="${t.k}" class="${C.btnRow}">用預設樣式建立（<span class="font-mono">${esc(nrPattern(t.def))}</span>）</button>`}</li>`; }).join('')}</ul></div>` : '';
+  const th = h => `<th scope="col" class="px-4 py-2.5 text-start font-medium text-muted-foreground whitespace-nowrap">${h}</th>`;
+  const table = `<div class="${C.tblClip} border border-border overflow-x-auto"><table class="w-full ${C.table}" style="border-collapse:collapse"><thead class="${C.thead}"><tr>${['規則名稱', '單據種類', '編號樣式', '優先序', '狀態'].map(th).join('')}</tr></thead><tbody>${rows.map(r => `<tr class="${C.tr} border-t border-border" data-act="nr-open" data-id="${r.id}">
+      <td class="${C.td}"><button type="button" id="nr-row-${r.id}" data-act="nr-open" data-id="${r.id}" class="font-medium text-foreground hover:underline text-start">${esc(r.name)}</button></td>
+      <td class="${C.td} text-muted-foreground">${nrT(r.target).label}</td><td class="${C.td} font-mono">${esc(nrPattern(r.parts))}</td><td class="${C.td} tabular-nums">${r.priority}</td>
+      <td class="${C.td}">${ovChip(r.enabled ? '啟用' : '停用', r.enabled ? 'success' : 'neutral')}${r.enabled && nrFull(r) ? ' ' + ovChip('流水號已用完', 'error') : r.enabled && nrNear(r) ? ' ' + ovChip('流水號即將用完', 'warning') : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  const toolbar = `<div class="flex flex-wrap items-center justify-between gap-2 pb-1 px-4 sm:px-5" role="toolbar" aria-label="列表工具列">
+      <div class="flex items-center gap-1.5 text-xs whitespace-nowrap"><button type="button" id="nr-new" data-act="nr-new" class="${C.tbAdd}">${ic('plus', 'w-3.5 h-3.5')}新增規則</button>
+        <button type="button" data-act="nr-refresh" aria-label="重新整理" title="重新整理" class="${TB_BTN} p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted">${ic('refresh-cw', 'w-3.5 h-3.5')}</button></div>
+      <div class="relative w-full sm:w-72">${ic('search', 'absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground')}<input id="nr-q" data-nr-q autocomplete="off" type="text" placeholder="搜尋規則名稱或樣式" aria-label="搜尋規則名稱或樣式" value="${esc(NR.q)}" class="w-full ps-10 pe-4 py-2 border rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 border-input"></div></div>`;
+  const demo = `<p class="text-xs text-muted-foreground"><label>原型專用・示範情境：<select id="nr-demo" data-nr-demo aria-label="示範情境" class="${C.tbSelect}">${[['', '一般'], ['near', '課程流水號即將用完'], ['full', '課程流水號已用完']].map(([v, l]) => `<option value="${v}"${NR.demo === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>　流水號用完時，建立課程會被擋下並提示；不會自動加位數。</p>`;
+  $('#view').innerHTML = `<div class="h-full overflow-y-auto bg-background"><div class="px-3 py-4 sm:p-6 pb-16 space-y-4 sm:space-y-6">${head}${banner}
+    <div class="${C.card} overflow-visible py-3 sm:py-4 space-y-2">${toolbar}<div class="mx-4 sm:mx-5">${rows.length ? table : tmEmpty('尚無編碼規則', '', 'hash')}</div>
+      ${rows.length ? `<p class="px-4 sm:px-5 pt-2 text-sm text-muted-foreground">共 ${rows.length} 筆</p>` : ''}</div>${demo}</div></div>`;
+  nrDrawer();
+};
+const nrRe = id => { VIEWS.numrule(CUR); if (id) document.getElementById(id)?.focus({ preventScroll: true }); };
+const nrCloseNow = () => { const o = NR.opener; NR.d = null; NR.err = ''; NR.lit = ''; NR.litErr = ''; nrRe(o); };
+const nrOpen = (d, opener) => { Object.assign(NR, { d, opener, tab: 'pattern', err: '', lit: '', litErr: '' }); nrRe('nr-name'); };
+Object.assign(ACT, {
+  'nr-new': () => nrOpen(nrBlank(), 'nr-new'),
+  'nr-open': el => nrOpen(JSON.parse(JSON.stringify(NR.rules.find(r => r.id === el.dataset.id))), 'nr-row-' + el.dataset.id),
+  'nr-tab': el => { NR.tab = el.dataset.k; nrRe('nr-tab-' + NR.tab); },
+  'nr-add': el => { const k = el.dataset.k; NR.d.parts.push(k === 'ctr' ? ['ctr', 4] : ['tok', k]); nrRe(k === 'ctr' ? 'nr-lit' : 'nr-add-' + k); },
+  'nr-add-lit': () => { const v = NR.lit.trim();
+    NR.litErr = !v ? '' : /[{}]/.test(v) ? '固定文字不能含大括號' : !/^[A-Za-z0-9_\-/.]+$/.test(v) || /^[./]/.test(v) || v.includes('..') ? '固定文字只能用英數字與 - _ / .，且不能以 . 或 / 開頭、不能有 ..' : '';
+    if (v && !NR.litErr) { NR.d.parts.push(['lit', v]); NR.lit = ''; } nrRe('nr-lit'); },
+  'nr-mv': el => { const i = +el.dataset.i, dir = +el.dataset.d, j = i + dir, p = NR.d.parts; [p[i], p[j]] = [p[j], p[i]];
+    const sameOk = dir < 0 ? j > 0 : j < p.length - 1; nrRe(`nr-${(dir < 0) === sameOk ? 'l' : 'r'}-${j}`); },   // 焦點跟著積木走；到頭了就換到另一個方向的按鈕
+  'nr-rm': el => { const i = +el.dataset.i; NR.d.parts.splice(i, 1); NR.d.scope = NR.d.scope.filter(k => nrHas(NR.d, [k])); nrRe(NR.d.parts.length ? `nr-x-${Math.min(i, NR.d.parts.length - 1)}` : 'nr-lit'); },
+  'nr-close': () => { if (!NR.d) return; if (!nrDirty()) return nrCloseNow();
+    exConfirm({ title: '放棄變更？', desc: '尚未儲存的變更會遺失。', ok: '放棄變更', cancel: '繼續編輯', danger: true, opener: 'nr-cancel', fn: nrCloseNow }); },
+  'nr-disable': () => { const o = nrOrig();
+    exConfirm({ title: '停用編碼規則', desc: `停用「${esc(o.name)}」後，新單據不再套用這條規則；已發出的編號不變，重新啟用後流水號接續。`, ok: '停用', opener: 'nr-disable',
+      fn: () => { o.enabled = false; o.hist.unshift(['你', '剛剛', '啟用', '是', '否']); nrSyncPx(); nrCloseNow(); toast('編碼規則已停用'); } }); },
+  'nr-save': () => { const d = NR.d, o = nrOrig();
+    if (!d.name.trim()) { NR.err = 'name'; NR.tab = 'pattern'; return nrRe('nr-name'); }
+    if (nrViol(d).length || nrConf(d).length) return;
+    if (o && o.next > o.start && (o.reset !== d.reset || o.start !== d.start || o.scope.join() !== d.scope.join())) return toast('這條規則已發出編號，這個欄位不能再改');
+    d.name = d.name.trim();
+    if (o) { const f = [['規則名稱', o.name, d.name], ['編號樣式', nrPattern(o.parts), nrPattern(d.parts)], ['優先序', o.priority, d.priority], ['啟用', o.enabled ? '是' : '否', d.enabled ? '是' : '否'], ['重設週期', o.reset, d.reset], ['起始號', o.start, d.start], ['預警門檻', o.warn, d.warn], ['允許手動指定', o.manual ? '是' : '否', d.manual ? '是' : '否']];
+      d.hist = [...f.filter(x => String(x[1]) !== String(x[2])).map(x => ['你', '剛剛', x[0], String(x[1]), String(x[2])]), ...o.hist]; Object.assign(o, d); NR.opener = 'nr-row-' + o.id; }
+    else { d.id = 'nr' + NR.seq++; d.next = d.start; NR.rules.push(d); NR.opener = 'nr-row-' + d.id; }
+    nrSyncPx(); nrCloseNow(); toast('編碼規則已儲存'); },
+  'nr-quick': el => { const k = el.dataset.k; nrQuick(k); nrRe('nr-row-' + NR.rules[NR.rules.length - 1].id); toast(`已用預設樣式建立${nrT(k).label}的編碼規則`); },
+  'nr-refresh': () => toast('已重新整理'),
+});
+document.addEventListener('input', e => { const t = e.target, d = t.dataset || {}; if (CUR.name !== 'numrule') return;
+  if (d.nrQ !== undefined) { NR.q = t.value; nrRe('nr-q'); const n = $('#nr-q'); n.setSelectionRange(n.value.length, n.value.length); return; }
+  if (!NR.d) return;
+  if (d.nr === 'name') { NR.d.name = t.value; if (NR.err === 'name') { NR.err = ''; nrRe('nr-name'); const n = $('#nr-name'); n.setSelectionRange(n.value.length, n.value.length); } }
+  if (d.nr === 'lit') NR.lit = t.value; });
+document.addEventListener('change', e => { const t = e.target, d = t.dataset || {}; if (CUR.name !== 'numrule') return;
+  if (d.nrDemo !== undefined) { NR.demo = t.value; const r = nrActive('Course'); if (r) r.next = t.value === 'full' ? nrMax(r) + 1 : t.value === 'near' ? Math.ceil(nrMax(r) * 0.95) : ROWS.length + 1; return nrRe('nr-demo'); }
+  const x = NR.d; if (!x) return;
+  const int = (v, lo, hi, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
+  if (d.nrScope) { x.scope = t.checked ? [...x.scope, d.nrScope] : x.scope.filter(k => k !== d.nrScope); return nrRe(t.id); }
+  const k = d.nr; if (!k || k === 'name' || k === 'lit') return;
+  if (k === 'target') { x.target = t.value; x.parts = []; x.scope = []; }
+  else if (k === 'priority') x.priority = int(t.value, -999, 999, 0);
+  else if (k === 'enabled' || k === 'manual') x[k] = t.checked;
+  else if (k === 'digits') x.parts = x.parts.map(p => p[0] === 'ctr' ? ['ctr', +t.value] : p);
+  else if (k === 'reset') x.reset = t.value;
+  else if (k === 'start') x.start = int(t.value, 1, 999999999, 1);
+  else if (k === 'warn') x.warn = int(t.value, 1, 99, 90);
+  nrRe(t.id); });
+document.addEventListener('keydown', e => { if (CUR.name !== 'numrule' || !NR.d || EXD.kind) return;
+  if (e.key === 'Escape') { e.preventDefault(); ACT['nr-close'](); }
+  if (e.key === 'Enter' && e.target.id === 'nr-lit') { e.preventDefault(); ACT['nr-add-lit'](); } });
 const NAV_ALL = NAV.groups.slice(), SET_ALL = NAV.settings.slice(), APPS_ALL = NAV.apps.slice();
 document.body.insertAdjacentHTML('beforeend', `<label class="proto-notes-btn" style="left:9.5rem;background:#0f766e">檢視身分：<select id="proto-role" aria-label="檢視身分" style="background:transparent;color:inherit;border:0;font:inherit">${PERSONAS.map(p => `<option style="color:#000;background:#fff"${p.name === PROTO_ROLE ? ' selected' : ''}>${p.name}</option>`).join('')}</select></label>`);
 /* 找不到碼＝不顯示（deny-by-default，同 module_menu.py:405） */
