@@ -1698,7 +1698,7 @@ const exDlgShell = (title, desc, body, foot, size = 'max-w-2xl') => `<div class=
     ${body}<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end bg-background border-t border-border" style="position:sticky;bottom:-1.5rem;margin:0 -1.5rem -1.5rem;padding:1rem 1.5rem 1.5rem;z-index:1">${foot}</div></div>`;   // 按鈕列：核心 DialogFooter；內容太長時固定在視窗底部（核心沒有定義，自己寫）
 function exDlg() { let n = $('#ex-dlg'); if (!EXD.kind) { if (n) n.remove(); return; }
   if (!n) { n = document.createElement('div'); n.id = 'ex-dlg'; document.body.appendChild(n); }
-  n.innerHTML = { pick: exdPick, imp: exdImport, newq: exdNewQ, sample: exdSample, confirm: exdConfirm, cats: exdCats, attedit: exdAttEdit, attqr: exdAttQr, attrule: exdAttRule, cohort: exdCohort, notice: exdNotice, comp: exdComp, attses: exdAttSes, coderule: exdCodeRule, block: exdBlock, mat: exdMat, matver: exdMatVer }[EXD.kind](); }
+  n.innerHTML = { pick: exdPick, imp: exdImport, newq: exdNewQ, sample: exdSample, confirm: exdConfirm, cats: exdCats, attedit: exdAttEdit, attqr: exdAttQr, attrule: exdAttRule, cohort: exdCohort, notice: exdNotice, comp: exdComp, attses: exdAttSes, coderule: exdCodeRule, block: exdBlock, mat: exdMat, matver: exdMatVer, matview: exdMatView }[EXD.kind](); }
 const exdTo = () => { const d = exDraft(); return `<select id="exd-to" data-exd="to" class="${C.fInput}"><option value="">只放進題庫</option>${(d && d.qz ? d.qz.parts : []).filter(p => p.mode === 'pick').map(p => `<option value="${p.id}"${EXD.to === p.id ? ' selected' : ''}>放進題庫，並加進「${esc(p.name)}」</option>`).join('')}</select>`; };
 function exdPickList() {
   const d = exD(), p = exPart(EXD.part), taken = new Set(d.qz.parts.filter(x => x !== p && x.mode === 'pick').flatMap(x => x.q)), kw = EXD.q.trim();
@@ -2415,11 +2415,20 @@ const matNo = d => matFmt(d[1], d[2] + 1);   // 部門代碼-三位流水號；�
 const matsOf = st => st.mats || (st.mats = st.units.length ? [
   { src: 'self', name: '堆高機安全操作講義', no: 'MF-011', dept: '製造部', vers: [{ f: '堆高機安全操作講義_A.pdf', size: 2411724, at: '2026-10-02', by: '陳志明' }, { f: '堆高機安全操作講義_B.pdf', size: 2621440, at: '2026-11-18', by: '陳志明' }] },
   { src: 'self', name: '每日點檢表填寫說明', no: 'MF-012', dept: '製造部', vers: [] },   // 已取號，檔案還沒上傳
-  { src: 'doc', name: '堆高機作業管理程序', no: 'QP-07-03', rev: 'C', linked: true, vers: [{ f: 'QP-07-03 堆高機作業管理程序.pdf', size: 912384, at: '2026-09-15', by: '文件管理' }] },
+  { src: 'doc', name: '堆高機作業管理程序', no: 'QP-07-03', rev: 'C', linked: true, core: 'view_only', vers: [{ f: 'QP-07-03 堆高機作業管理程序.pdf', size: 912384, at: '2026-09-15', by: '文件管理' }] },
   { src: 'ext', name: '職安法規重點整理', vers: [{ f: '職安法規重點整理.pdf', size: 1572864, at: '2026-11-25', by: '林怡君' }] },
   { src: '', name: '舊版上課簡報', vers: [{ f: '上課簡報_2025.pptx', size: 5242880, at: '2025-06-10', by: '陳志明' }] },   // 講義編碼啟用前上傳的
+  { src: 'ext', name: '堆高機操作示範影片', vers: [{ f: '堆高機操作示範.mp4', size: 18874368, at: '2026-11-20', by: '林怡君' }] },
+  { src: 'doc', name: '化學品管理程序', no: 'QP-09-01', rev: 'B', linked: true, core: 'watermark', vers: [{ f: 'QP-09-01 化學品管理程序.pdf', size: 734003, at: '2026-08-04', by: '文件管理' }] },
+  { src: '', name: '舊版設備手冊', vers: [{ f: '設備手冊_2024.pdf', size: 31457280, at: '2024-03-12', by: '陳志明' }] },   // 超過 20 MB：不能線上看
 ].map((m, i) => ({ dl: i === 3, ...m })) : []);   // 示意：只有外聘講師講義開放下載；舊簡報不開放又不能線上看，學員看不到
-const matSeen = m => m.vers.length && (m.dl || matViewable(m.vers[m.vers.length - 1].f));   // 學員看不看得到
+const MAT_VIEW_MAX = 20 * 1024 * 1024;   // 超過就不提供線上看（後端也擋）
+const matCur = m => m.vers[m.vers.length - 1];
+/* core＝這份程序文件在文件管理設的下載限制（view_only 不提供下載、watermark 下載要加浮水印）。有限制時這裡也不給下載，對所有人都一樣，包括可以編輯課程的人 */
+const matCanDl = m => !m.core && !!m.dl;
+const matCanView = m => !!m.vers.length && matViewable(matCur(m).f) && m.core !== 'watermark';
+const matCoreText = m => `文件管理設為${m.core === 'watermark' ? '下載要加浮水印' : '不提供下載'}。這裡不能下載，${matCanView(m) ? '只能線上看' : '也不能線上看'}`;
+const matSeen = m => m.vers.length && (!!m.core || m.dl || matViewable(matCur(m).f));   // 學員看不看得到；文件管理有下載限制的照樣列出
 /* 上架前檢查補的三項（公司設定開啟時才檢查） */
 const matChecks = r => { const k = MAT_SET.chk, st = wsx(r.id), all = matsOf(st), noFile = all.filter(m => m.src === 'self' && !m.vers.length).length, noGoal = st.units.filter(u => u.saved && !(u.goal || '').trim()).length, fmt = all.filter(m => m.vers.length && matBadFmt(m.vers[m.vers.length - 1].f)).length;
   return [k.noFile && noFile && `${noFile} 份自編講義已取號，還沒上傳檔案`, k.noGoal && noGoal && `${noGoal} 個單元沒有寫學習目標`, k.noAssess && !st.exams.length && '還沒有設定任何考核', k.format && fmt && `${fmt} 份教材的格式不建議使用（簡報檔，或 MP4 以外的影片）`].filter(Boolean); };
@@ -2432,15 +2441,16 @@ const matDash = '<span class="text-muted-foreground">—</span>';
 function materialPanel(r, st) {
   const mgr = canEdit(), rows = matsOf(st).map((m, i) => ({ m, i })).filter(x => mgr || matSeen(x.m));
   const setBox = mgr && can(MSET_CODE) ? `<p class="text-xs text-muted-foreground">下載預設、上傳期限與上架前檢查由公司統一設定：<a href="#" data-go="${MSET_ROUTE}" class="text-primary hover:underline">教材與講義設定</a>${note('教材-5', '原本畫在這裡的示意設定區，改成獨立的設定頁（設定 › 教材與講義設定），比照現有的「課程可見對象設定」頁')}</p>` : '';
-  const dlCell = (m, i) => { const cur = m.vers[m.vers.length - 1]; return !cur ? matDash : `<label class="${C.fCheckLabel}"><input type="checkbox" id="mt-dlc-${i}" data-mt-dl="${i}"${m.dl ? ' checked' : ''} class="${C.fCheck}"><span class="sr-only">學員可以下載「${esc(m.name)}」</span></label>${m.dl ? '' : matViewable(cur.f) ? '<span class="block text-xs text-muted-foreground">只能線上看</span>' : `<span class="${C.badgeWarn}">學員看不到</span>`}`; };
+  const dlCell = (m, i) => { const cur = m.vers[m.vers.length - 1]; return !cur ? matDash : m.core ? `<span class="block text-xs text-muted-foreground">${matCoreText(m)}${note('教材-7', '來自文件管理的程序文件，下載限制照文件管理的設定：設為不提供下載或下載要加浮水印的文件，這裡一律不給下載，可以編輯課程的人也一樣（要原檔請到文件管理）。不提供下載的 PDF 可以線上看；要加浮水印的文件這裡不提供線上看')}</span>` : `<label class="${C.fCheckLabel}"><input type="checkbox" id="mt-dlc-${i}" data-mt-dl="${i}"${m.dl ? ' checked' : ''} class="${C.fCheck}"><span class="sr-only">學員可以下載「${esc(m.name)}」</span></label>${m.dl ? '' : matViewable(cur.f) ? '<span class="block text-xs text-muted-foreground">只能線上看</span>' : `<span class="${C.badgeWarn}">學員看不到</span>`}`; };
   const head = `<div class="flex flex-wrap items-center gap-2"><h2 class="${C.h2}">教材</h2>${note('教材-1', '每份教材多三項資料：來源、編號、版次。來源有三種：自編講義（系統取號）、程序文件（沿用文件自己的編號）、外聘講師講義（不編號）。現行程式的教材只有檔案，這三項都要加後端')}${note('教材-2', '編號的格式用學習設定裡的「講義編碼樣板」，預設是「部門代碼-三位流水號」。每個部門各自從 001 往下編；移除講義不回收號碼；超過 999 變四位。部門代碼用部門資料裡由人事同步進來的代碼')}${note('教材-3', '自編講義上傳新版，版次自動往下一個字母（A…Z、AA）。舊版留著，只有可以編輯這門課的人查得到；學員只看得到最新版')}${note('教材-6', '每份教材可以設定學員能不能下載。不能下載的教材，學員只能在頁面上看；只有 PDF 和影片能在頁面上看，Word、PowerPoint、Excel 不開放下載時學員看不到。可以編輯這門課的人永遠可以下載。擋的是下載按鈕，擋不住截圖')}${note('教材-7', '開課前要完成上傳：每天檢查一次，未完成時通知梯次的內部講師與可以管理課程的人，到期限當天與開班前一天各一次')}${note('教材-4', '講義編碼是公司層的開關。關閉時這一頁只有檔案與上傳，和現在一樣。啟用前上傳的教材標示「未編碼」，可以補上來源')}</div>`;
   if (!rows.length) return `<section class="${C.card} p-4 sm:p-6 space-y-4">${head}${mgr ? matDue(st) : ''}<div class="${C.empty}"><div class="${C.emptyIcon}">${ic('file-text')}</div><div class="${C.emptyBody}"><p class="${C.emptyTitle}">目前沒有教材</p><p class="${C.muted}">${mgr ? '按上方工具列的「新增講義」。' : '講師上傳教材後會顯示在這裡。'}</p></div></div>${setBox}</section>`;
+  const view = (m, i) => exIconBtn('mat-view', `data-i="${i}"`, 'eye', `線上觀看「${esc(m.name)}」`, `mt-v-${i}`);
   const dl = (m, i) => exIconBtn('mat-dl', `data-i="${i}"`, 'download', `下載「${esc(m.name)}」`, `mt-dl-${i}`);
   const tr = ({ m, i }) => {
     const cur = m.vers[m.vers.length - 1], open = st.matOpen === i, nm = esc(m.name);
     const file = cur ? `<span class="block text-xs text-muted-foreground">${esc(cur.f)}・${ntSize(cur.size)}</span>` : `<span class="${C.badgeDraft}">尚未上傳檔案</span>`;
-    if (!mgr) return `<tr class="bg-card"><td class="${C.td}"><span class="block font-medium text-foreground">${nm}</span>${file}</td><td class="${C.td}">${m.no ? esc(m.no) : matDash}</td><td class="${C.td}">${matRevOf(m)}</td><td class="${C.td}">${m.dl ? dl(m, i) : exIconBtn('mat-view', `data-i="${i}"`, 'eye', `線上觀看「${nm}」`, `mt-v-${i}`)}</td></tr>`;
-    const acts = [cur ? dl(m, i) : '',
+    if (!mgr) return `<tr class="bg-card"><td class="${C.td}"><span class="block font-medium text-foreground">${nm}</span>${file}</td><td class="${C.td}">${m.no ? esc(m.no) : matDash}</td><td class="${C.td}">${matRevOf(m)}</td><td class="${C.td}"><span class="flex items-center gap-1">${matCanView(m) ? view(m, i) : ''}${matCanDl(m) ? dl(m, i) : ''}${matCanView(m) || matCanDl(m) ? '' : '<span class="text-xs text-muted-foreground">這份教材不開放下載</span>'}</span></td></tr>`;
+    const acts = [cur && matCanView(m) ? view(m, i) : '', cur && !m.core ? dl(m, i) : '',
       m.src === 'self' || (m.src === 'doc' && !m.linked) ? exIconBtn('mat-ver-open', `data-i="${i}"`, 'upload', cur ? `上傳「${nm}」的新版` : `上傳「${nm}」的檔案`, `mt-up-${i}`) : '',
       m.src ? '' : exIconBtn('mat-open', `data-i="${i}"`, 'pen-line', `設定「${nm}」的來源`, `mt-e-${i}`),
       exIconBtn('mat-del', `data-i="${i}"`, 'trash-2', `移除「${nm}」`, `mt-d-${i}`)].join('');
@@ -2481,6 +2491,32 @@ function exdMat() {
       ${part}
     </div>`,
     `<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">取消</button><button type="button" id="exd-ok" data-act="mat-save" class="${C.btnP}"${noCode ? ' disabled' : ''}>${m.src === 'self' ? (old ? '取得編號' : '取得編號並新增') : old ? '儲存' : '新增'}</button>`); }
+/* ── 線上觀看（T26b-2）：核心 Dialog 加大（比照核心 AttachmentLightbox 的 max-w-4xl）。檔案由檢視器取回內容再畫出來，畫面上沒有下載和列印 ── */
+const mvVideo = () => /\.mp4$/i.test(matCur(matsOf(ws(CUR.id))[EXD.v.i]).f);
+const mvDraw = (id, alt) => { exDlg(); const n = document.getElementById(id); (n && !n.disabled ? n : document.getElementById(alt) || $('#exd-cancel'))?.focus({ preventScroll: true }); };   // 重畫後把焦點放回剛才按的鈕；那顆鈕停用了就換旁邊那顆
+const mvLoad = () => { const v = EXD.v, big = matCur(matsOf(ws(CUR.id))[v.i]).size > MAT_VIEW_MAX;   // 示意：0.7 秒後載入完成；正式程式是取回檔案內容的時間
+  setTimeout(() => { if (EXD.kind !== 'matview' || EXD.v !== v || v.state !== 'loading') return; v.state = big ? 'toolarge' : 'ready'; mvDraw(document.activeElement && document.activeElement.id || 'exd-cancel'); }, 700); };
+const mvStep = (k, d, id, alt) => { const v = EXD.v; if (v.state !== 'ready') return; if (k === 'page') v.page = Math.min(v.pages, Math.max(1, v.page + d)); else v.zoom = Math.min(200, Math.max(50, v.zoom + d * 25)); mvDraw(id, alt); };
+function exdMatView() {
+  const v = EXD.v, m = matsOf(ws(CUR.id))[v.i], f = matCur(m), video = mvVideo();
+  const box = inner => `<div class="rounded-lg border border-border bg-muted flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground" style="min-height:16rem">${inner}</div>`;
+  const tb = (id, act, label, off) => `<button type="button" id="${id}" data-act="${act}"${off ? ' disabled' : ''} class="${C.btnS}">${label}</button>`;
+  const body = v.state === 'loading' ? box(`<span role="status" class="inline-flex items-center gap-2">${ic('loader-2', 'h-4 w-4 animate-spin')}載入中…</span>`)
+    : v.state === 'toolarge' ? box(`<p role="alert" class="text-foreground">這份檔案超過 20 MB，沒辦法在頁面上看。</p>${canEdit() ? '<p>請把檔案壓縮到 20 MB 以內再上傳新版。</p>' : ''}`)
+    : v.state === 'error' ? box(`<p role="alert" class="text-foreground">載入失敗，請再試一次。</p><button type="button" id="mv-retry" data-act="mv-retry" class="${C.btnS}">${ic('refresh-cw', C.i4)}重試</button>`)
+    : video ? `<div class="aspect-video w-full rounded-lg bg-black flex flex-col items-center justify-center gap-2 text-sm text-white">${ic('film', 'h-5 w-5')}<span>影片播放器（示意）</span><span class="text-xs">用瀏覽器內建的播放控制，可以拖動進度條；不顯示下載選項</span></div>`
+    : `<div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">${tb('mv-prev', 'mv-prev', '上一頁', v.page <= 1)}<span id="mv-page" aria-live="polite" class="text-sm text-foreground tabular-nums">第 ${v.page} 頁，共 ${v.pages} 頁</span>${tb('mv-next', 'mv-next', '下一頁', v.page >= v.pages)}</div>
+        <div class="flex items-center gap-2">${tb('mv-zoom-out', 'mv-zoom-out', '縮小', v.zoom <= 50)}<span aria-live="polite" class="text-sm text-foreground tabular-nums">${v.zoom}%</span>${tb('mv-zoom-in', 'mv-zoom-in', '放大', v.zoom >= 200)}</div></div>
+      <div class="rounded-lg border border-border bg-muted overflow-auto p-3" style="max-height:60vh" tabindex="0" role="region" aria-label="文件內容，可捲動">
+        <div class="mx-auto bg-card shadow-sm flex items-center justify-center text-sm text-muted-foreground" style="width:${v.zoom}%;aspect-ratio:210/297">第 ${v.page} 頁（示意）</div></div>`;
+  const only = m.core || (!canEdit() && !matCanDl(m)) ? '　這份教材只能在頁面上看，不提供下載。' : '';
+  return exDlgShell(esc(m.name), `${esc(f.f)}・${ntSize(f.size)}${only}${note('教材-6', '線上觀看：只支援 PDF 和 MP4，檔案 20 MB 以內。畫面上沒有下載和列印鈕；PDF 可以換頁和縮放（左右鍵也能換頁），影片用瀏覽器內建的播放控制。按 Esc 或「關閉」離開，焦點回到原本的「線上觀看」鈕。做得到的是：畫面上沒有下載入口、下載請求被擋；擋不住截圖、翻拍和瀏覽器的開發者工具')}`, body,
+    `${v.state === 'ready' ? `<button type="button" id="mv-fail" data-act="mv-fail" class="${C.btnG}">示意：模擬載入失敗</button>` : ''}<button type="button" id="exd-cancel" data-act="exd-close" class="${C.btnS}">關閉</button>`, 'max-w-4xl');
+}
+document.addEventListener('keydown', e => { if (EXD.kind !== 'matview' || EXD.v.state !== 'ready' || mvVideo()) return;   // 影片的左右鍵留給播放器
+  const at = document.activeElement && document.activeElement.id || 'exd-cancel';   // 用鍵盤換頁時焦點留在原地
+  if (e.key === 'ArrowLeft') mvStep('page', -1, at, 'mv-next'); else if (e.key === 'ArrowRight') mvStep('page', 1, at, 'mv-prev'); });
 function exdMatVer() {
   const x = matsOf(ws(CUR.id))[EXD.m.i], n = x.vers.length;
   return exDlgShell(n ? '上傳新版' : '上傳檔案', `${esc(x.no)}　${esc(x.name)}`,
@@ -2513,7 +2549,11 @@ Object.assign(ACT, {
     x.vers.push({ f: EXD.m.file.name, size: EXD.m.file.size, at: PROTO_NOW.slice(0, 10), by: PROTO_ROLE, ...(doc ? { rev } : {}) }); if (doc) x.rev = rev;
     matClose(EXD.opener, `已上傳，版次 ${doc ? rev : matRev(x.vers.length - 1)}`); },
   'mat-hist': el => { const st = ws(CUR.id), k = Number(el.dataset.k); st.matOpen = st.matOpen === k ? null : k; VIEWS.ws(CUR); document.querySelector(`[data-act="mat-hist"][data-k="${k}"]`)?.focus({ preventScroll: true }); },
-  'mat-view': el => toast(`在頁面上觀看「${matsOf(ws(CUR.id))[Number(el.dataset.i)].name}」：不在本原型範圍`),
+  'mat-view': el => { Object.assign(EXD, { kind: 'matview', opener: el.id, v: { i: Number(el.dataset.i), state: 'loading', page: 1, pages: 12, zoom: 100 } }); mvDraw('exd-cancel'); mvLoad(); },
+  'mv-retry': () => { EXD.v.state = 'loading'; mvDraw('exd-cancel'); mvLoad(); },
+  'mv-fail': () => { EXD.v.state = 'error'; mvDraw('mv-retry'); },
+  'mv-prev': () => mvStep('page', -1, 'mv-prev', 'mv-next'), 'mv-next': () => mvStep('page', 1, 'mv-next', 'mv-prev'),
+  'mv-zoom-out': () => mvStep('zoom', -1, 'mv-zoom-out', 'mv-zoom-in'), 'mv-zoom-in': () => mvStep('zoom', 1, 'mv-zoom-in', 'mv-zoom-out'),
   'mat-dl': el => toast(`下載「${matsOf(ws(CUR.id))[Number(el.dataset.i)].name}」：不在本原型範圍`),
   'mat-del': el => { const st = ws(CUR.id), all = matsOf(st), i = Number(el.dataset.i), x = all[i];
     exConfirm({ title: `移除「${esc(x.name)}」？`, desc: x.src === 'self' ? `學員會看不到這份講義。編號 ${esc(x.no)} 不會再給別的講義使用。` : '學員會看不到這份教材。', ok: '移除', danger: true, opener: el.id, fn: () => { all.splice(i, 1); st.matOpen = null; VIEWS.ws(CUR); $('#mt-open')?.focus({ preventScroll: true }); toast('已移除'); } }); },
